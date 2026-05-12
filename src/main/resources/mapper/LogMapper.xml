@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.librarysystem.mapper.LogMapper">
+
+    <select id="selectAll" resultType="com.example.librarysystem.entity.Log">
+        select * from system_log
+    </select>
+
+    <select id="selectById" parameterType="java.lang.Integer" resultType="com.example.librarysystem.entity.Log">
+        select * from system_log where log_id = #{logId}
+    </select>
+
+    <insert id="insert" parameterType="com.example.librarysystem.entity.Log">
+        insert into system_log(operate_user, user_role, operate_content, operate_ip)
+        values(#{operateUser}, #{userRole}, #{operateContent}, #{operateIp})
+    </insert>
+
+    <update id="update" parameterType="com.example.librarysystem.entity.Log">
+        update system_log set operate_user=#{operateUser}, user_role=#{userRole}, operate_content=#{operateContent},
+                              operate_ip=#{operateIp} where log_id=#{logId}
+    </update>
+
+    <delete id="deleteById" parameterType="java.lang.Integer">
+        delete from system_log where log_id=#{logId}
+    </delete>
+
+</mapper>

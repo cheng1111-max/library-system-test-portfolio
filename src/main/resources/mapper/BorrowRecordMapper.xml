@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.librarysystem.mapper.BorrowRecordMapper">
+
+    <select id="selectAll" resultType="com.example.librarysystem.entity.BorrowRecord">
+        select * from borrow_record
+    </select>
+
+    <select id="selectById" parameterType="java.lang.Integer" resultType="com.example.librarysystem.entity.BorrowRecord">
+        select * from borrow_record where borrow_id = #{borrowId}
+    </select>
+
+    <insert id="insert" parameterType="com.example.librarysystem.entity.BorrowRecord">
+        insert into borrow_record(reader_id, book_id, borrow_time, due_time, return_time, status, overdue_days, admin_id)
+        values(#{readerId}, #{bookId}, #{borrowTime}, #{dueTime}, #{returnTime}, #{status}, #{overdueDays}, #{adminId})
+    </insert>
+
+    <update id="update" parameterType="com.example.librarysystem.entity.BorrowRecord">
+        update borrow_record set reader_id=#{readerId}, book_id=#{bookId}, borrow_time=#{borrowTime},
+                                 due_time=#{dueTime}, return_time=#{returnTime}, status=#{status}, overdue_days=#{overdueDays}, admin_id=#{adminId}
+        where borrow_id=#{borrowId}
+    </update>
+
+    <delete id="deleteById" parameterType="java.lang.Integer">
+        delete from borrow_record where borrow_id=#{borrowId}
+    </delete>
+
+</mapper>
