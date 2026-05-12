@@ -14,10 +14,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Date;
 
-/**
- * 成员C（李美函）- 借阅业务Service实现
- * 完全匹配成员B的BorrowRecord实体类（字段dueTime）
- */
 @Service
 public class BorrowServiceImpl implements BorrowService {
 
@@ -56,7 +52,6 @@ public class BorrowServiceImpl implements BorrowService {
         book.setAvailableStock(book.getAvailableStock() - 1);
         bookMapper.update(book);
 
-        // 关键修正：用成员B的 dueTime 字段（替代returnDeadline）
         BorrowRecord borrowRecord = new BorrowRecord();
         borrowRecord.setReaderId(readerId);
         borrowRecord.setBookId(bookId);
@@ -104,7 +99,6 @@ public class BorrowServiceImpl implements BorrowService {
             return Result.fail("仅在借状态的图书可续借");
         }
 
-        // 关键修正：用dueTime字段（替代returnDeadline）
         Date newDueTime = new Date(System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000);
         borrowRecord.setDueTime(newDueTime); // 改这里！
         borrowRecordMapper.update(borrowRecord);

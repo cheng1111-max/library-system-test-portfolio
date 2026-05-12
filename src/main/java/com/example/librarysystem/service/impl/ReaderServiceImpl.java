@@ -15,10 +15,8 @@ public class ReaderServiceImpl implements ReaderService {
     @Autowired
     private ReaderMapper readerMapper;
 
-    // 核心修正：去掉selectByReaderNo，改用selectById做登录（适配成员B的Mapper）
     @Override
     public Result login(Integer readerId, String password) {
-        // 用成员B已有的selectById方法（替代selectByReaderNo）
         Reader reader = readerMapper.selectById(readerId);
         if (reader == null) {
             return Result.fail("读者不存在");
