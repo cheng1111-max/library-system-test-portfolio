@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>公告详情 - 校园图书借阅系统</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Microsoft YaHei', Arial, sans-serif; background: #f5f7fa; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; position: fixed; top: 0; left: 0; right: 0; z-index: 100; }
+        .logout-btn { background: rgba(255,255,255,0.2); padding: 8px 15px; border-radius: 20px; text-decoration: none; color: white; }
+        .container { padding: 80px 20px 20px; max-width: 800px; margin: 0 auto; }
+        .card { background: white; border-radius: 16px; padding: 30px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+        .notice-title { font-size: 24px; color: #333; margin-bottom: 15px; display: flex; align-items: center; gap: 10px; }
+        .notice-meta { color: #999; font-size: 14px; padding-bottom: 15px; border-bottom: 1px solid #eee; margin-bottom: 20px; }
+        .notice-content { line-height: 1.8; color: #333; font-size: 16px; }
+        .btn-back { background: #667eea; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; margin-top: 20px; display: inline-flex; align-items: center; gap: 8px; }
+        .btn-back:hover { background: #5a6fd6; }
+        @media (max-width: 768px) { .notice-title { font-size: 20px; } }
+    </style>
+</head>
+<body>
+<div class="header"><h1><i class="fas fa-bullhorn"></i> 公告详情</h1><div><a href="/reader/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i> 退出</a></div></div>
+<div class="container"><div class="card"><h2 class="notice-title"><i class="fas fa-file-alt"></i> <span th:text="${notice.title}">标题</span></h2><div class="notice-meta"><i class="far fa-calendar-alt"></i> 发布时间：<span th:text="${#dates.format(notice.createTime, 'yyyy-MM-dd HH:mm')}">时间</span></div><div class="notice-content" th:text="${notice.content}">内容</div><button class="btn-back" onclick="history.back()"><i class="fas fa-arrow-left"></i> 返回列表</button></div></div>
+</body>
+</html>

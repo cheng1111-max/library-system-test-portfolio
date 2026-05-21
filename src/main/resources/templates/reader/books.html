@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>图书查询 - 校园图书借阅系统</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Microsoft YaHei', Arial, sans-serif; background: #f5f7fa; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; position: fixed; top: 0; left: 0; right: 0; z-index: 100; }
+        .header h1 { font-size: 18px; }
+        .logout-btn { background: rgba(255,255,255,0.2); padding: 8px 15px; border-radius: 20px; text-decoration: none; color: white; }
+        .menu-toggle { display: none; background: none; border: none; color: white; font-size: 24px; cursor: pointer; margin-right: 15px; }
+        .sidebar { width: 260px; background: white; box-shadow: 2px 0 10px rgba(0,0,0,0.05); position: fixed; top: 56px; left: 0; bottom: 0; overflow-y: auto; transition: all 0.3s; z-index: 99; }
+        .sidebar ul { list-style: none; padding: 20px 0; }
+        .sidebar a { display: flex; align-items: center; gap: 12px; padding: 12px 20px; color: #555; text-decoration: none; border-left: 3px solid transparent; }
+        .sidebar a i { width: 20px; }
+        .sidebar a:hover, .sidebar a.active { background: #f0f0f0; color: #667eea; border-left-color: #667eea; }
+        .content { margin-left: 260px; margin-top: 56px; padding: 20px; transition: all 0.3s; }
+        .sidebar-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 98; }
+        @media (max-width: 768px) { .menu-toggle { display: block; } .sidebar { transform: translateX(-100%); } .sidebar.open { transform: translateX(0); } .content { margin-left: 0; padding: 15px; } }
+        .card { background: white; border-radius: 16px; padding: 24px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+        .card h2 { margin-bottom: 20px; display: flex; align-items: center; gap: 8px; }
+        .search-box { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .search-box input { flex: 1; padding: 10px 15px; border: 1px solid #ddd; border-radius: 8px; }
+        .search-box input:focus { outline: none; border-color: #667eea; }
+        .table-wrapper { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; min-width: 500px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
+        th { background: #f8f9fa; font-weight: 600; }
+        .btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; }
+        .btn-primary { background: #667eea; color: white; }
+        .status-badge { padding: 4px 10px; border-radius: 20px; font-size: 12px; }
+        .status-available { background: #e8f5e9; color: #4caf50; }
+        .status-borrowed { background: #ffebee; color: #f44336; }
+        .book-link { color: #667eea; text-decoration: none; font-weight: 500; }
+        .book-link:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+<div class="header"><div style="display: flex; align-items: center;"><button class="menu-toggle" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button><h1><i class="fas fa-search"></i> 图书查询</h1></div><div><a href="/reader/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i> 退出</a></div></div>
+<div class="sidebar-overlay" onclick="closeSidebar()"></div>
+<div class="sidebar" id="sidebar"><ul><li><a href="/reader/index"><i class="fas fa-home"></i> 首页</a></li><li><a href="/reader/books" class="active"><i class="fas fa-search"></i> 图书查询</a></li><li><a href="/reader/my-borrows"><i class="fas fa-list-alt"></i> 我的借阅</a></li><li><a href="/reader/profile"><i class="fas fa-user"></i> 个人信息</a></li><li><a href="/reader/notices"><i class="fas fa-bullhorn"></i> 系统公告</a></li></ul></div>
+<div class="content"><div class="card"><h2><i class="fas fa-book-open"></i> 图书查询</h2><div class="search-box"><input type="text" id="keyword" placeholder="搜索书名或作者..."><button class="btn btn-primary" onclick="searchBooks()"><i class="fas fa-search"></i> 搜索</button></div><div class="table-wrapper"><table id="bookTable"><thead><tr><th>书名</th><th>作者</th><th>出版社</th><th>分类</th><th>状态</th></tr></thead><tbody id="bookTableBody"></tbody></table></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+<script>
+    function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); document.querySelector('.sidebar-overlay').style.display = document.getElementById('sidebar').classList.contains('open') ? 'block' : 'none'; }
+    function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); document.querySelector('.sidebar-overlay').style.display = 'none'; }
+    function loadBooks(keyword = '') { let url = '/reader/books/list' + (keyword ? '?keyword=' + encodeURIComponent(keyword) : ''); axios.get(url).then(res => { const tbody = document.getElementById('bookTableBody'); tbody.innerHTML = ''; res.data.data.forEach(book => { const row = tbody.insertRow(); row.insertCell(0).innerHTML = `<a href="/reader/book/${book.id}" class="book-link"><i class="fas fa-book"></i> ${book.name}</a>`; row.insertCell(1).innerHTML = `<i class="fas fa-user-edit"></i> ${book.author}`; row.insertCell(2).innerText = book.publisher || '-'; row.insertCell(3).innerText = book.category || '-'; row.insertCell(4).innerHTML = `<span class="status-badge ${book.status === '可借' ? 'status-available' : 'status-borrowed'}">${book.status}</span>`; }); }); }
+    function searchBooks() { loadBooks(document.getElementById('keyword').value); }
+    loadBooks();
+</script>
+</body>
+</html>

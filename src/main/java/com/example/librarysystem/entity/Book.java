@@ -58,4 +58,7 @@ public class Book {
     public void setBookIntro(String bookIntro) { this.bookIntro = bookIntro; }
     public Date getCreateTime() { return createTime; }
     public void setCreateTime(Date createTime) { this.createTime = createTime; }
+    public String getStatus() {
+        return (availableStock != null && availableStock > 0) ? "可借" : "已借出";
+    }
 }

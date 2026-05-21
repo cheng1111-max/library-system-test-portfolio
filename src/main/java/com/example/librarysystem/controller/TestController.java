@@ -11,3 +11,4 @@ public class TestController {
         return "项目启动成功！数据库连接也正常！";
     }
 }
+

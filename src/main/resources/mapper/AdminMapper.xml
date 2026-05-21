@@ -11,6 +11,11 @@
         select * from admin where admin_id = #{adminId}
     </select>
 
+    <!-- 添加这个方法：根据账号查询管理员 -->
+    <select id="selectByAdminAccount" parameterType="string" resultType="com.example.librarysystem.entity.Admin">
+        select * from admin where admin_account = #{adminAccount}
+    </select>
+
     <insert id="insert" parameterType="com.example.librarysystem.entity.Admin">
         insert into admin(admin_account, admin_name, password, permission_level, status)
         values(#{adminAccount}, #{adminName}, #{password}, #{permissionLevel}, #{status})
@@ -18,7 +23,7 @@
 
     <update id="update" parameterType="com.example.librarysystem.entity.Admin">
         update admin set admin_account=#{adminAccount}, admin_name=#{adminName}, password=#{password},
-                         permission_level=#{permissionLevel}, status=#{status} where admin_id=#{adminId}
+        permission_level=#{permissionLevel}, status=#{status} where admin_id=#{adminId}
     </update>
 
     <delete id="deleteById" parameterType="java.lang.Integer">

@@ -26,6 +26,12 @@
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
 
+        <!-- ✅ Thymeleaf 模板引擎（必须加！） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-thymeleaf</artifactId>
+        </dependency>
+
         <!-- MyBatis 整合 SpringBoot -->
         <dependency>
             <groupId>org.mybatis.spring.boot</groupId>
@@ -40,7 +46,7 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- ✅ 必须加：Lombok 自动生成 getter/setter，不加写代码会爆红！-->
+        <!-- Lombok -->
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>

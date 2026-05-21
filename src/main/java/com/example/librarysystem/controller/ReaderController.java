@@ -1,0 +1,297 @@
+package com.example.librarysystem.controller;
+
+import com.example.librarysystem.service.DataService;
+import com.example.librarysystem.utils.Result;
+import com.example.librarysystem.entity.Book;
+import com.example.librarysystem.entity.BorrowRecord;
+import com.example.librarysystem.entity.Reader;
+import com.example.librarysystem.service.ReaderService;
+import jakarta.servlet.http.HttpSession;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Controller
+@RequestMapping("/reader")
+@Slf4j
+public class ReaderController {
+
+    @Autowired
+    private ReaderService readerService;
+
+    @Autowired
+    private DataService dataService;
+
+    // ========== 读者端（前台） ==========
+
+    @PostMapping("/login")
+    @ResponseBody
+    public Result login(@RequestParam String readerAccount,
+                        @RequestParam String password,
+                        HttpSession session) {
+        log.info("读者登录请求：{}", readerAccount);
+
+        // 从数据库获取真实读者信息（用 readerNo 匹配账号）
+        List<Reader> allReaders = dataService.getAllReaders();
+        Reader reader = allReaders.stream()
+                .filter(r -> readerAccount.equals(r.getReaderNo()))
+                .findFirst()
+                .orElse(null);
+
+        if (reader != null && password.equals(reader.getPassword())) {
+            session.setAttribute("reader", reader);
+            return Result.success("登录成功");
+        }
+
+        // 备用：写死测试账号
+        if ("reader001".equals(readerAccount) && "123456".equals(password)) {
+            Reader mockReader = new Reader();
+            mockReader.setReaderId(1);
+            mockReader.setReaderNo("reader001");
+            mockReader.setReaderName("张三");
+            mockReader.setStatus(1);
+            session.setAttribute("reader", mockReader);
+            return Result.success("登录成功");
+        }
+
+        return Result.fail("账号或密码错误");
+    }
+
+    @GetMapping("/index")
+    public String index(HttpSession session, Model model) {
+        Reader reader = (Reader) session.getAttribute("reader");
+        if (reader == null) {
+            return "redirect:/login";
+        }
+        model.addAttribute("reader", reader);
+        return "reader/index";
+    }
+
+    @GetMapping("/logout")
+    public String logout(HttpSession session) {
+        session.removeAttribute("reader");
+        return "redirect:/login";
+    }
+
+    // ========== 管理员端（后台管理读者） ==========
+
+    @GetMapping("/manage")
+    public String managePage() {
+        return "admin/readers";
+    }
+
+    @GetMapping("/list")
+    @ResponseBody
+    public Result getReaderList(@RequestParam(required = false) String keyword) {
+        List<Reader> result = dataService.getAllReaders();
+        if (keyword != null && !keyword.trim().isEmpty()) {
+            result = result.stream()
+                    .filter(r -> (r.getReaderNo() != null && r.getReaderNo().contains(keyword))
+                            || (r.getReaderName() != null && r.getReaderName().contains(keyword))
+                            || (r.getPhone() != null && r.getPhone().contains(keyword)))
+                    .collect(Collectors.toList());
+        }
+        return Result.success(result);
+    }
+
+    @PostMapping("/add")
+    @ResponseBody
+    public Result addReader(@RequestBody Reader reader) {
+        boolean exists = dataService.getAllReaders().stream()
+                .anyMatch(r -> r.getReaderNo() != null && r.getReaderNo().equals(reader.getReaderNo()));
+        if (exists) {
+            return Result.fail("账号已存在");
+        }
+        reader.setStatus(1);
+        reader.setCreateTime(new java.util.Date());
+        dataService.addReader(reader);
+        log.info("新增读者：{}", reader.getReaderNo());
+        return Result.success(reader);
+    }
+
+    @PutMapping("/update")
+    @ResponseBody
+    public Result updateReader(@RequestBody Reader reader) {
+        Reader existing = dataService.getReaderById(reader.getReaderId());
+        if (existing == null) {
+            return Result.fail("读者不存在");
+        }
+        reader.setPassword(existing.getPassword());
+        reader.setCreateTime(existing.getCreateTime());
+        dataService.updateReader(reader);
+        log.info("修改读者：{}", reader.getReaderNo());
+        return Result.success(reader);
+    }
+
+    @DeleteMapping("/delete/{id}")
+    @ResponseBody
+    public Result deleteReader(@PathVariable Integer id) {
+        dataService.deleteReader(id);
+        log.info("删除读者：{}", id);
+        return Result.success("删除成功");
+    }
+
+    @PutMapping("/resetPassword/{id}")
+    @ResponseBody
+    public Result resetPassword(@PathVariable Integer id) {
+        Reader reader = dataService.getReaderById(id);
+        if (reader == null) {
+            return Result.fail("读者不存在");
+        }
+        reader.setPassword("123456");
+        dataService.updateReader(reader);
+        log.info("重置密码：{}", reader.getReaderNo());
+        return Result.success("密码已重置为123456");
+    }
+
+    // ========== 读者端功能 ==========
+
+    @GetMapping("/books")
+    public String booksPage(HttpSession session, Model model) {
+        Reader reader = (Reader) session.getAttribute("reader");
+        if (reader == null) {
+            return "redirect:/login";
+        }
+        model.addAttribute("reader", reader);
+        return "reader/books";
+    }
+
+    @GetMapping("/books/list")
+    @ResponseBody
+    public Result getBookListForReader(@RequestParam(required = false) String keyword) {
+        List<Book> allBooks = dataService.getAllBooks();
+        if (keyword != null && !keyword.trim().isEmpty()) {
+            allBooks = allBooks.stream()
+                    .filter(b -> (b.getBookName() != null && b.getBookName().contains(keyword))
+                            || (b.getAuthor() != null && b.getAuthor().contains(keyword)))
+                    .collect(Collectors.toList());
+        }
+        return Result.success(allBooks);
+    }
+
+    @GetMapping("/my-borrows")
+    public String myBorrowsPage(HttpSession session, Model model) {
+        Reader reader = (Reader) session.getAttribute("reader");
+        if (reader == null) {
+            return "redirect:/login";
+        }
+        model.addAttribute("reader", reader);
+        return "reader/my-borrows";
+    }
+
+    @GetMapping("/my-borrows/list")
+    @ResponseBody
+    public Result getMyBorrows(HttpSession session) {
+        Reader reader = (Reader) session.getAttribute("reader");
+        if (reader == null) {
+            return Result.fail("请先登录");
+        }
+        List<BorrowRecord> myRecords = dataService.getBorrowRecordsByReaderId(reader.getReaderId());
+        return Result.success(myRecords);
+    }
+
+    // ========== 个人信息管理 ==========
+
+    @GetMapping("/profile")
+    public String profilePage(HttpSession session, Model model) {
+        Reader reader = (Reader) session.getAttribute("reader");
+        if (reader == null) {
+            return "redirect:/login";
+        }
+        model.addAttribute("reader", reader);
+        return "reader/profile";
+    }
+
+    @GetMapping("/profile/info")
+    @ResponseBody
+    public Result getProfileInfo(HttpSession session) {
+        Reader reader = (Reader) session.getAttribute("reader");
+        if (reader == null) {
+            return Result.fail("请先登录");
+        }
+        reader.setPassword(null);
+        return Result.success(reader);
+    }
+
+    @PutMapping("/profile/update")
+    @ResponseBody
+    public Result updateProfile(@RequestBody Reader updatedReader, HttpSession session) {
+        Reader sessionReader = (Reader) session.getAttribute("reader");
+        if (sessionReader == null) {
+            return Result.fail("请先登录");
+        }
+
+        // 只允许修改姓名、电话（没有 email 字段）
+        sessionReader.setReaderName(updatedReader.getReaderName());
+        sessionReader.setPhone(updatedReader.getPhone());
+
+        dataService.updateReader(sessionReader);
+        session.setAttribute("reader", sessionReader);
+
+        log.info("读者{}修改了个人信息", sessionReader.getReaderNo());
+        return Result.success("修改成功");
+    }
+
+    @PutMapping("/profile/change-password")
+    @ResponseBody
+    public Result changePassword(@RequestParam String oldPassword,
+                                 @RequestParam String newPassword,
+                                 HttpSession session) {
+        Reader sessionReader = (Reader) session.getAttribute("reader");
+        if (sessionReader == null) {
+            return Result.fail("请先登录");
+        }
+
+        Reader realReader = dataService.getReaderById(sessionReader.getReaderId());
+        if (realReader == null) {
+            return Result.fail("用户不存在");
+        }
+
+        if (!realReader.getPassword().equals(oldPassword)) {
+            return Result.fail("原密码错误");
+        }
+
+        if (newPassword == null || newPassword.length() < 6) {
+            return Result.fail("新密码长度不能少于6位");
+        }
+
+        realReader.setPassword(newPassword);
+        dataService.updateReader(realReader);
+        sessionReader.setPassword(null);
+
+        log.info("读者{}修改了密码", sessionReader.getReaderNo());
+        return Result.success("密码修改成功");
+    }
+
+    // ========== 图书详情 ==========
+
+    @GetMapping("/book/{id}")
+    public String bookDetailPage(@PathVariable Long id, HttpSession session, Model model) {
+        Reader reader = (Reader) session.getAttribute("reader");
+        if (reader == null) {
+            return "redirect:/login";
+        }
+        Book book = dataService.getBookById(id);
+        if (book == null) {
+            return "redirect:/reader/books";
+        }
+        model.addAttribute("reader", reader);
+        model.addAttribute("book", book);
+        return "reader/book-detail";
+    }
+
+    @GetMapping("/book/detail/{id}")
+    @ResponseBody
+    public Result getBookDetail(@PathVariable Long id) {
+        Book book = dataService.getBookById(id);
+        if (book == null) {
+            return Result.fail("图书不存在");
+        }
+        return Result.success(book);
+    }
+}

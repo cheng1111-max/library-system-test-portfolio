@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>系统公告 - 校园图书借阅系统</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Microsoft YaHei', Arial, sans-serif; background: #f5f7fa; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; position: fixed; top: 0; left: 0; right: 0; z-index: 100; }
+        .logout-btn { background: rgba(255,255,255,0.2); padding: 8px 15px; border-radius: 20px; text-decoration: none; color: white; }
+        .menu-toggle { display: none; background: none; border: none; color: white; font-size: 24px; cursor: pointer; margin-right: 15px; }
+        .sidebar { width: 260px; background: white; box-shadow: 2px 0 10px rgba(0,0,0,0.05); position: fixed; top: 56px; left: 0; bottom: 0; overflow-y: auto; transition: all 0.3s; z-index: 99; }
+        .sidebar ul { list-style: none; padding: 20px 0; }
+        .sidebar a { display: flex; align-items: center; gap: 12px; padding: 12px 20px; color: #555; text-decoration: none; border-left: 3px solid transparent; }
+        .sidebar a i { width: 20px; }
+        .sidebar a:hover, .sidebar a.active { background: #f0f0f0; color: #667eea; border-left-color: #667eea; }
+        .content { margin-left: 260px; margin-top: 56px; padding: 20px; transition: all 0.3s; }
+        .sidebar-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 98; }
+        @media (max-width: 768px) { .menu-toggle { display: block; } .sidebar { transform: translateX(-100%); } .sidebar.open { transform: translateX(0); } .content { margin-left: 0; padding: 15px; } }
+        .card { background: white; border-radius: 16px; padding: 24px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+        .card h2 { margin-bottom: 20px; display: flex; align-items: center; gap: 8px; }
+        .notice-item { padding: 15px; border-bottom: 1px solid #eee; cursor: pointer; transition: all 0.3s; border-radius: 8px; }
+        .notice-item:hover { background: #f8f9fa; transform: translateX(5px); }
+        .notice-title { font-size: 18px; font-weight: bold; color: #333; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .notice-priority { font-size: 12px; padding: 2px 10px; border-radius: 20px; }
+        .priority-high { background: #ffebee; color: #f44336; }
+        .priority-normal { background: #e8f5e9; color: #4caf50; }
+        .notice-time { color: #999; font-size: 12px; margin-top: 8px; }
+        .empty { text-align: center; padding: 40px; color: #999; }
+    </style>
+</head>
+<body>
+<div class="header"><div style="display: flex; align-items: center;"><button class="menu-toggle" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button><h1><i class="fas fa-bullhorn"></i> 系统公告</h1></div><div><a href="/reader/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i> 退出</a></div></div>
+<div class="sidebar-overlay" onclick="closeSidebar()"></div>
+<div class="sidebar" id="sidebar"><ul><li><a href="/reader/index"><i class="fas fa-home"></i> 首页</a></li><li><a href="/reader/books"><i class="fas fa-search"></i> 图书查询</a></li><li><a href="/reader/my-borrows"><i class="fas fa-list-alt"></i> 我的借阅</a></li><li><a href="/reader/profile"><i class="fas fa-user"></i> 个人信息</a></li><li><a href="/reader/notices" class="active"><i class="fas fa-bullhorn"></i> 系统公告</a></li></ul></div>
+<div class="content"><div class="card"><h2><i class="fas fa-newspaper"></i> 最新公告</h2><div id="noticeList"></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+<script>
+    function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); document.querySelector('.sidebar-overlay').style.display = document.getElementById('sidebar').classList.contains('open') ? 'block' : 'none'; }
+    function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); document.querySelector('.sidebar-overlay').style.display = 'none'; }
+    axios.get('/reader/notices/list').then(res => { const container = document.getElementById('noticeList'); container.innerHTML = ''; if(res.data.data.length === 0){ container.innerHTML = '<div class="empty"><i class="fas fa-inbox"></i> 暂无公告</div>'; return; } res.data.data.forEach(n => { container.innerHTML += `<div class="notice-item" onclick="location.href='/reader/notice/${n.id}'"><div class="notice-title"><i class="fas ${n.priority === 2 ? 'fa-exclamation-circle' : 'fa-circle'}"></i> ${n.title}<span class="notice-priority priority-${n.priority === 2 ? 'high' : 'normal'}">${n.priority === 2 ? '重要' : '普通'}</span></div><div class="notice-time"><i class="far fa-calendar-alt"></i> 发布时间：${new Date(n.createTime).toLocaleDateString()}</div></div>`; }); });
+</script>
+</body>
+</html>

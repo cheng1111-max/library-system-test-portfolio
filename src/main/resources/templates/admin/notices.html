@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>公告管理 - 校园图书借阅系统</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Microsoft YaHei', Arial, sans-serif; background: #f5f7fa; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; position: fixed; top: 0; left: 0; right: 0; z-index: 100; }
+        .header h1 { font-size: 18px; }
+        .logout-btn { background: rgba(255,255,255,0.2); padding: 8px 15px; border-radius: 20px; text-decoration: none; color: white; }
+        .menu-toggle { display: none; background: none; border: none; color: white; font-size: 24px; cursor: pointer; margin-right: 15px; }
+        .sidebar { width: 260px; background: white; box-shadow: 2px 0 10px rgba(0,0,0,0.05); position: fixed; top: 56px; left: 0; bottom: 0; overflow-y: auto; transition: all 0.3s; z-index: 99; }
+        .sidebar ul { list-style: none; padding: 20px 0; }
+        .sidebar li { margin-bottom: 5px; }
+        .sidebar a { display: flex; align-items: center; gap: 12px; padding: 12px 20px; color: #555; text-decoration: none; border-left: 3px solid transparent; }
+        .sidebar a i { width: 20px; }
+        .sidebar a:hover, .sidebar a.active { background: #f0f0f0; color: #667eea; border-left-color: #667eea; }
+        .content { margin-left: 260px; margin-top: 56px; padding: 20px; transition: all 0.3s; }
+        .sidebar-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 98; }
+        @media (max-width: 768px) { .menu-toggle { display: block; } .sidebar { transform: translateX(-100%); } .sidebar.open { transform: translateX(0); } .content { margin-left: 0; padding: 15px; } }
+        .card { background: white; border-radius: 16px; padding: 24px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+        .card h2 { font-size: 20px; margin-bottom: 20px; display: flex; align-items: center; gap: 8px; }
+        .card h2 i { color: #667eea; }
+        .table-wrapper { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; min-width: 600px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
+        th { background: #f8f9fa; font-weight: 600; }
+        .btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s; }
+        .btn-primary { background: #667eea; color: white; }
+        .btn-primary:hover { background: #5a6fd6; }
+        .btn-danger { background: #f44336; color: white; }
+        .btn-warning { background: #ff9800; color: white; }
+        .priority-high { color: #f44336; font-weight: bold; }
+        .priority-normal { color: #4caf50; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: white; padding: 25px; border-radius: 16px; width: 500px; max-width: 90%; }
+        .modal-content input, .modal-content textarea, .modal-content select { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 8px; }
+        .modal-content textarea { height: 150px; resize: vertical; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: 500; }
+    </style>
+</head>
+<body>
+<div class="header">
+    <div style="display: flex; align-items: center;">
+        <button class="menu-toggle" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+        <h1><i class="fas fa-bullhorn"></i> 公告管理</h1>
+    </div>
+    <div><a href="/admin/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i> 退出</a></div>
+</div>
+
+<div class="sidebar-overlay" onclick="closeSidebar()"></div>
+<div class="sidebar" id="sidebar">
+    <ul>
+        <li><a href="/admin/index"><i class="fas fa-tachometer-alt"></i> 首页</a></li>
+        <li><a href="/admin/books"><i class="fas fa-book"></i> 图书管理</a></li>
+        <li><a href="/reader/manage"><i class="fas fa-users"></i> 读者管理</a></li>
+        <li><a href="/admin/borrows"><i class="fas fa-exchange-alt"></i> 借阅管理</a></li>
+        <li><a href="/admin/notices" class="active"><i class="fas fa-bullhorn"></i> 公告管理</a></li>
+    </ul>
+</div>
+
+<div class="content">
+    <div class="card">
+        <h2><i class="fas fa-edit"></i> 公告管理</h2>
+        <button class="btn btn-primary" onclick="showAddModal()" style="margin-bottom: 20px;"><i class="fas fa-plus"></i> 发布公告</button>
+        <div class="table-wrapper">
+            <table id="noticeTable">
+                <thead><tr><th>ID</th><th>标题</th><th>优先级</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead>
+                <tbody id="noticeTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div id="modal" class="modal">
+    <div class="modal-content">
+        <h3 id="modalTitle"><i class="fas fa-plus-circle"></i> 发布公告</h3>
+        <input type="hidden" id="noticeId">
+        <div class="form-group"><label>公告标题</label><input type="text" id="title" placeholder="请输入公告标题"></div>
+        <div class="form-group"><label>公告内容</label><textarea id="content" placeholder="请输入公告内容"></textarea></div>
+        <div class="form-group"><label>优先级</label><select id="priority"><option value="1">普通</option><option value="2">重要</option></select></div>
+        <div class="form-group"><label>状态</label><select id="status"><option value="1">发布</option><option value="0">草稿</option></select></div>
+        <button class="btn btn-primary" onclick="saveNotice()"><i class="fas fa-save"></i> 保存</button>
+        <button class="btn" onclick="closeModal()"><i class="fas fa-times"></i> 取消</button>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+<script>
+    function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); document.querySelector('.sidebar-overlay').style.display = document.getElementById('sidebar').classList.contains('open') ? 'block' : 'none'; }
+    function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); document.querySelector('.sidebar-overlay').style.display = 'none'; }
+
+    function loadNotices() {
+        axios.get('/admin/notices/list').then(res => {
+            const tbody = document.getElementById('noticeTableBody'); tbody.innerHTML = '';
+            res.data.data.forEach(n => {
+                const row = tbody.insertRow();
+                row.insertCell(0).innerText = n.id;
+                row.insertCell(1).innerHTML = `<i class="fas fa-file-alt"></i> ${n.title}`;
+                row.insertCell(2).innerHTML = n.priority === 2 ? '<span class="priority-high"><i class="fas fa-exclamation-circle"></i> 重要</span>' : '<span class="priority-normal"><i class="fas fa-circle"></i> 普通</span>';
+                row.insertCell(3).innerHTML = n.status === 1 ? '<span style="color:#4caf50;"><i class="fas fa-check-circle"></i> 已发布</span>' : '<span style="color:#999;"><i class="fas fa-pause-circle"></i> 草稿</span>';
+                row.insertCell(4).innerText = new Date(n.createTime).toLocaleDateString();
+                row.insertCell(5).innerHTML = `<button class="btn btn-warning" onclick="editNotice(${n.id})"><i class="fas fa-edit"></i> 编辑</button> <button class="btn btn-danger" onclick="deleteNotice(${n.id})"><i class="fas fa-trash"></i> 删除</button>`;
+            });
+        });
+    }
+
+    function showAddModal() { document.getElementById('modalTitle').innerHTML = '<i class="fas fa-plus-circle"></i> 发布公告'; document.getElementById('noticeId').value = ''; document.getElementById('title').value = ''; document.getElementById('content').value = ''; document.getElementById('priority').value = '1'; document.getElementById('status').value = '1'; document.getElementById('modal').style.display = 'flex'; }
+    function editNotice(id) { axios.get('/admin/notices/list').then(res => { const n = res.data.data.find(x => x.id === id); if(n){ document.getElementById('modalTitle').innerHTML = '<i class="fas fa-edit"></i> 编辑公告'; document.getElementById('noticeId').value = n.id; document.getElementById('title').value = n.title; document.getElementById('content').value = n.content; document.getElementById('priority').value = n.priority; document.getElementById('status').value = n.status; document.getElementById('modal').style.display = 'flex'; } }); }
+    function saveNotice() { let notice = { id: document.getElementById('noticeId').value || null, title: document.getElementById('title').value, content: document.getElementById('content').value, priority: parseInt(document.getElementById('priority').value), status: parseInt(document.getElementById('status').value) }; if(!notice.title) return alert('请填写公告标题'); let url = notice.id ? '/admin/notices/update' : '/admin/notices/add'; let method = notice.id ? 'put' : 'post'; axios[method](url, notice).then(() => { closeModal(); loadNotices(); alert(notice.id ? '修改成功' : '发布成功'); }); }
+    function deleteNotice(id) { if(confirm('确定删除此公告？')) axios.delete('/admin/notices/delete/' + id).then(() => loadNotices()); }
+    function closeModal() { document.getElementById('modal').style.display = 'none'; }
+
+    loadNotices();
+</script>
+</body>
+</html>
