@@ -9,12 +9,21 @@ public class BorrowRecord {
     private Date borrowTime;
     private Date dueTime;
     private Date returnTime;
-    private Integer status;
+    private String status;      // String 类型
     private Integer overdueDays;
     private Integer adminId;
 
+    // 新增字段：读者姓名和书名
+    private String readerName;
+    private String bookName;
+
     public BorrowRecord() {}
-    public BorrowRecord(Integer borrowId, Integer readerId, Integer bookId, Date borrowTime, Date dueTime, Date returnTime, Integer status, Integer overdueDays, Integer adminId) {
+
+    // 全参构造函数（包含新增字段）
+    public BorrowRecord(Integer borrowId, Integer readerId, Integer bookId, Date borrowTime,
+                        Date dueTime, Date returnTime, String status,
+                        Integer overdueDays, Integer adminId,
+                        String readerName, String bookName) {
         this.borrowId = borrowId;
         this.readerId = readerId;
         this.bookId = bookId;
@@ -24,24 +33,42 @@ public class BorrowRecord {
         this.status = status;
         this.overdueDays = overdueDays;
         this.adminId = adminId;
+        this.readerName = readerName;
+        this.bookName = bookName;
     }
 
+    // getter/setter
     public Integer getBorrowId() { return borrowId; }
     public void setBorrowId(Integer borrowId) { this.borrowId = borrowId; }
+
     public Integer getReaderId() { return readerId; }
     public void setReaderId(Integer readerId) { this.readerId = readerId; }
+
     public Integer getBookId() { return bookId; }
     public void setBookId(Integer bookId) { this.bookId = bookId; }
+
     public Date getBorrowTime() { return borrowTime; }
     public void setBorrowTime(Date borrowTime) { this.borrowTime = borrowTime; }
+
     public Date getDueTime() { return dueTime; }
     public void setDueTime(Date dueTime) { this.dueTime = dueTime; }
+
     public Date getReturnTime() { return returnTime; }
     public void setReturnTime(Date returnTime) { this.returnTime = returnTime; }
-    public Integer getStatus() { return status; }
-    public void setStatus(Integer status) { this.status = status; }
+
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
+
     public Integer getOverdueDays() { return overdueDays; }
     public void setOverdueDays(Integer overdueDays) { this.overdueDays = overdueDays; }
+
     public Integer getAdminId() { return adminId; }
     public void setAdminId(Integer adminId) { this.adminId = adminId; }
+
+    // 新增字段的 getter/setter
+    public String getReaderName() { return readerName; }
+    public void setReaderName(String readerName) { this.readerName = readerName; }
+
+    public String getBookName() { return bookName; }
+    public void setBookName(String bookName) { this.bookName = bookName; }
 }

@@ -27,13 +27,11 @@ public class BorrowServiceImpl implements BorrowService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Result borrowBook(Integer readerId, Integer bookId) {
-        // 1. 校验读者存在性
         Reader reader = readerMapper.selectById(readerId);
         if (reader == null) {
             return Result.fail("读者不存在");
         }
 
-        // 2. 校验图书存在性&库存
         Book book = bookMapper.selectById(bookId);
         if (book == null) {
             return Result.fail("图书不存在");
@@ -42,13 +40,11 @@ public class BorrowServiceImpl implements BorrowService {
             return Result.fail("图书库存不足，无法借阅");
         }
 
-        // 3. 借阅数量控制（临时默认值，不影响运行）
         int borrowCount = 0;
         if (borrowCount >= 10) {
             return Result.fail("您已借阅10本图书，无法继续借阅");
         }
 
-        // 4. 扣减库存
         book.setAvailableStock(book.getAvailableStock() - 1);
         bookMapper.update(book);
 
@@ -56,8 +52,8 @@ public class BorrowServiceImpl implements BorrowService {
         borrowRecord.setReaderId(readerId);
         borrowRecord.setBookId(bookId);
         borrowRecord.setBorrowTime(new Date());
-        borrowRecord.setDueTime(new Date(System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000)); // 改这里！
-        borrowRecord.setStatus(1);
+        borrowRecord.setDueTime(new Date(System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000));
+        borrowRecord.setStatus("借出中");  // ✅ 改为字符串
         borrowRecordMapper.insert(borrowRecord);
 
         return Result.success("借书成功");
@@ -66,21 +62,18 @@ public class BorrowServiceImpl implements BorrowService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Result returnBook(Integer borrowId) {
-        // 1. 查询借阅记录
         BorrowRecord borrowRecord = borrowRecordMapper.selectById(borrowId);
         if (borrowRecord == null) {
             return Result.fail("借阅记录不存在");
         }
-        if (borrowRecord.getStatus() == 2) {
+        if ("已归还".equals(borrowRecord.getStatus())) {  // ✅ 改为字符串比较
             return Result.fail("该图书已归还，无需重复操作");
         }
 
-        // 2. 更新借阅记录
-        borrowRecord.setStatus(2);
+        borrowRecord.setStatus("已归还");  // ✅ 改为字符串
         borrowRecord.setReturnTime(new Date());
         borrowRecordMapper.update(borrowRecord);
 
-        // 3. 恢复库存
         Book book = bookMapper.selectById(borrowRecord.getBookId());
         book.setAvailableStock(book.getAvailableStock() + 1);
         bookMapper.update(book);
@@ -90,17 +83,16 @@ public class BorrowServiceImpl implements BorrowService {
 
     @Override
     public Result renewBook(Integer borrowId) {
-        // 1. 查询借阅记录
         BorrowRecord borrowRecord = borrowRecordMapper.selectById(borrowId);
         if (borrowRecord == null) {
             return Result.fail("借阅记录不存在");
         }
-        if (borrowRecord.getStatus() != 1) {
+        if (!"借出中".equals(borrowRecord.getStatus())) {  // ✅ 改为字符串比较
             return Result.fail("仅在借状态的图书可续借");
         }
 
         Date newDueTime = new Date(System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000);
-        borrowRecord.setDueTime(newDueTime); // 改这里！
+        borrowRecord.setDueTime(newDueTime);
         borrowRecordMapper.update(borrowRecord);
 
         return Result.success("续借成功，新的应还日期：" + newDueTime);

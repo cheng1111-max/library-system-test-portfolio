@@ -25,13 +25,13 @@ public class AdminServiceImpl implements AdminService {
         // 2. 写死测试账号（暂时不连数据库）
         if ("admin".equals(adminAccount) && "123456".equals(password)) {
             Admin admin = new Admin();
-            admin.setAdminId(1);                    // ✅ Integer 用 1
+            admin.setAdminId(1);                    // Integer 用 1
             admin.setAdminAccount("admin");
             admin.setAdminName("系统管理员");
             admin.setPassword(null);
             admin.setStatus(1);
             admin.setPermissionLevel(1);
-            admin.setCreateTime(new Date());        // ✅ Date 类型
+            admin.setCreateTime(new Date());        // Date 类型
 
             log.info("管理员登录成功：{}", adminAccount);
             return admin;

@@ -23,14 +23,21 @@
         .btn-back { background: #667eea; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; margin-top: 20px; display: inline-flex; align-items: center; gap: 8px; }
         .btn-back:hover { background: #5a6fd6; }
         @media (max-width: 768px) { .book-title { font-size: 22px; } .info-label { width: 80px; } }
+
+        function getCategoryName(categoryId) {
+            if (categoryId === 1) return '编程';
+            if (categoryId === 2) return '数据库';
+            if (categoryId === 3) return '文学';
+            return '-';
+        }
     </style>
 </head>
 <body>
 <div class="header"><div style="display: flex; align-items: center;"><h1><i class="fas fa-book"></i> 图书详情</h1></div><div><a href="/reader/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i> 退出</a></div></div>
-<div class="container"><div class="card"><h2 class="book-title"><i class="fas fa-book-open"></i> <span th:text="${book.name}">书名</span></h2>
+<div class="container"><div class="card"><h2 class="book-title"><i class="fas fa-book-open"></i> <span th:text="${book.bookName}">书名</span></h2>
     <div class="info-row"><div class="info-label"><i class="fas fa-user-edit"></i> 作者</div><div class="info-value" th:text="${book.author}">作者</div></div>
     <div class="info-row"><div class="info-label"><i class="fas fa-building"></i> 出版社</div><div class="info-value" th:text="${book.publisher != null ? book.publisher : '-'}">出版社</div></div>
-    <div class="info-row"><div class="info-label"><i class="fas fa-tag"></i> 分类</div><div class="info-value" th:text="${book.category != null ? book.category : '-'}">分类</div></div>
+    <div class="info-row"><div class="info-label"><i class="fas fa-tag"></i> 分类</div><div class="info-value" th:text="${book.categoryId == 1 ? '编程' : (book.categoryId == 2 ? '数据库' : (book.categoryId == 3 ? '文学' : '-'))}">分类</div></div>
     <div class="info-row"><div class="info-label"><i class="fas fa-barcode"></i> ISBN</div><div class="info-value" th:text="${book.isbn != null ? book.isbn : '-'}">ISBN</div></div>
     <div class="info-row"><div class="info-label"><i class="fas fa-boxes"></i> 库存</div><div class="info-value"><span th:text="${book.availableStock}">0</span> 本</div></div>
     <div class="info-row"><div class="info-label"><i class="fas fa-info-circle"></i> 状态</div><div class="info-value"><span class="status-badge" th:classappend="${book.status == '可借' ? 'status-available' : 'status-borrowed'}" th:text="${book.status}">状态</span></div></div>

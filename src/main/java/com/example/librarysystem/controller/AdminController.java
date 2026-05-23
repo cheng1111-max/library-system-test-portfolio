@@ -71,7 +71,7 @@ public class AdminController {
                 .sum();
         stats.put("totalStock", totalStock);
 
-        // 2. 今日借阅数量（使用 borrowTime）
+        // 2. 今日借阅数量
         List<BorrowRecord> allRecords = dataService.getAllBorrowRecords();
         Calendar todayStart = Calendar.getInstance();
         todayStart.set(Calendar.HOUR_OF_DAY, 0);
@@ -84,27 +84,27 @@ public class AdminController {
                 .count();
         stats.put("todayBorrowCount", todayBorrowCount);
 
-        // 3. 逾期未还数量（status=1 表示借出中，使用 dueTime）
+        // 3. 逾期未还数量（status 为 "借出中" 且超过应还日期）
         long overdueCount = allRecords.stream()
-                .filter(r -> r.getStatus() != null && r.getStatus() == 1
+                .filter(r -> "借出中".equals(r.getStatus())   // ✅ 改为字符串比较
                         && r.getDueTime() != null
                         && r.getDueTime().before(new Date()))
                 .count();
         stats.put("overdueCount", overdueCount);
 
-        // 4. 当前借出数量（status=1 表示借出中）
+        // 4. 当前借出数量（status 为 "借出中"）
         long borrowedCount = allRecords.stream()
-                .filter(r -> r.getStatus() != null && r.getStatus() == 1)
+                .filter(r -> "借出中".equals(r.getStatus()))   // ✅ 改为字符串比较
                 .count();
         stats.put("borrowedCount", borrowedCount);
 
-        // 5. 读者总数
+        // 5. 读者总数（status 为 1 表示启用，这里是 Integer）
         long readerCount = dataService.getAllReaders().stream()
                 .filter(r -> r.getStatus() != null && r.getStatus() == 1)
                 .count();
         stats.put("readerCount", readerCount);
 
-        // 6. 图书种类数（注意：Book 没有 getCategory，暂时用 0）
+        // 6. 图书种类数
         long categoryCount = 0;
         stats.put("categoryCount", categoryCount);
 
