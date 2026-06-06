@@ -3,12 +3,56 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.example.librarysystem.mapper.BorrowRecordMapper">
 
-    <select id="selectAll" resultType="com.example.librarysystem.entity.BorrowRecord">
-        select * from borrow_record
+    <!-- 结果映射：支持关联字段 -->
+    <resultMap id="BorrowRecordMap" type="com.example.librarysystem.entity.BorrowRecord">
+        <id property="borrowId" column="borrow_id"/>
+        <result property="readerId" column="reader_id"/>
+        <result property="bookId" column="book_id"/>
+        <result property="borrowTime" column="borrow_time"/>
+        <result property="dueTime" column="due_time"/>
+        <result property="returnTime" column="return_time"/>
+        <result property="status" column="status"/>
+        <result property="overdueDays" column="overdue_days"/>
+        <result property="adminId" column="admin_id"/>
+        <result property="readerName" column="readerName"/>
+        <result property="bookName" column="bookName"/>
+    </resultMap>
+
+    <!-- 查询所有借阅记录（关联读者姓名和书名） -->
+    <select id="selectAll" resultMap="BorrowRecordMap">
+        SELECT
+        br.*,
+        r.reader_name AS readerName,
+        b.book_name AS bookName
+        FROM borrow_record br
+        LEFT JOIN reader r ON br.reader_id = r.reader_id
+        LEFT JOIN book b ON br.book_id = b.book_id
+        ORDER BY br.borrow_time DESC
     </select>
 
-    <select id="selectById" parameterType="java.lang.Integer" resultType="com.example.librarysystem.entity.BorrowRecord">
-        select * from borrow_record where borrow_id = #{borrowId}
+    <!-- 根据ID查询借阅记录 -->
+    <select id="selectById" parameterType="java.lang.Integer" resultMap="BorrowRecordMap">
+        SELECT
+        br.*,
+        r.reader_name AS readerName,
+        b.book_name AS bookName
+        FROM borrow_record br
+        LEFT JOIN reader r ON br.reader_id = r.reader_id
+        LEFT JOIN book b ON br.book_id = b.book_id
+        WHERE br.borrow_id = #{borrowId}
+    </select>
+
+    <!-- 根据读者ID查询借阅记录 -->
+    <select id="selectByReaderId" parameterType="java.lang.Integer" resultMap="BorrowRecordMap">
+        SELECT
+        br.*,
+        r.reader_name AS readerName,
+        b.book_name AS bookName
+        FROM borrow_record br
+        LEFT JOIN reader r ON br.reader_id = r.reader_id
+        LEFT JOIN book b ON br.book_id = b.book_id
+        WHERE br.reader_id = #{readerId}
+        ORDER BY br.borrow_time DESC
     </select>
 
     <insert id="insert" parameterType="com.example.librarysystem.entity.BorrowRecord">
@@ -18,7 +62,7 @@
 
     <update id="update" parameterType="com.example.librarysystem.entity.BorrowRecord">
         update borrow_record set reader_id=#{readerId}, book_id=#{bookId}, borrow_time=#{borrowTime},
-                                 due_time=#{dueTime}, return_time=#{returnTime}, status=#{status}, overdue_days=#{overdueDays}, admin_id=#{adminId}
+        due_time=#{dueTime}, return_time=#{returnTime}, status=#{status}, overdue_days=#{overdueDays}, admin_id=#{adminId}
         where borrow_id=#{borrowId}
     </update>
 

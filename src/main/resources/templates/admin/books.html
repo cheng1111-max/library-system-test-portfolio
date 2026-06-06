@@ -29,7 +29,6 @@
             .sidebar { transform: translateX(-100%); }
             .sidebar.open { transform: translateX(0); }
             .content { margin-left: 0; padding: 15px; }
-            .stats-grid { grid-template-columns: repeat(2, 1fr) !important; }
         }
 
         .card { background: white; border-radius: 16px; padding: 24px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
@@ -92,7 +91,9 @@
         </div>
         <div class="table-wrapper">
             <table id="bookTable">
-                <thead><tr><th>ID</th><th>书名</th><th>作者</th><th>出版社</th><th>分类</th><th>库存</th><th>状态</th><th>操作</th></tr></thead>
+                <thead>
+                <tr><th>ID</th><th>书名</th><th>作者</th><th>出版社</th><th>分类</th><th>库存</th><th>状态</th><th>操作</th></tr>
+                </thead>
                 <tbody id="bookTableBody"></tbody>
             </table>
         </div>
@@ -121,27 +122,77 @@
         let url = '/admin/books/list' + (keyword ? '?keyword=' + encodeURIComponent(keyword) : '');
         axios.get(url).then(res => {
             if (res.data.code === 200) {
-                const tbody = document.getElementById('bookTableBody'); tbody.innerHTML = '';
+                const tbody = document.getElementById('bookTableBody');
+                tbody.innerHTML = '';
                 res.data.data.forEach(book => {
                     const row = tbody.insertRow();
-                    row.insertCell(0).innerText = book.id;
-                    row.insertCell(1).innerHTML = `<a href="/reader/book/${book.id}" style="color:#667eea;text-decoration:none;">${book.name}</a>`;
+                    row.insertCell(0).innerText = book.bookId;  //改为 book.bookId
+                    row.insertCell(1).innerHTML = `<a href="/reader/book/${book.bookId}" style="color:#667eea;text-decoration:none;">${book.bookName}</a>`;
                     row.insertCell(2).innerText = book.author;
                     row.insertCell(3).innerText = book.publisher || '-';
-                    row.insertCell(4).innerText = book.category || '-';
+                    row.insertCell(4).innerText = book.categoryId || '-';
                     row.insertCell(5).innerText = book.availableStock || 0;
                     row.insertCell(6).innerHTML = `<span class="status-badge ${book.status === '可借' ? 'status-available' : 'status-borrowed'}">${book.status}</span>`;
-                    row.insertCell(7).innerHTML = `<button class="btn btn-warning" onclick="editBook(${book.id})"><i class="fas fa-edit"></i> 编辑</button> <button class="btn btn-danger" onclick="deleteBook(${book.id})"><i class="fas fa-trash"></i> 删除</button>`;
+                    row.insertCell(7).innerHTML = `<button class="btn btn-warning" onclick="editBook(${book.bookId})"><i class="fas fa-edit"></i> 编辑</button> <button class="btn btn-danger" onclick="deleteBook(${book.bookId})"><i class="fas fa-trash"></i> 删除</button>`;
                 });
             }
         });
     }
+
     function searchBooks() { loadBooks(document.getElementById('keyword').value); }
-    function showAddModal() { document.getElementById('modalTitle').innerText = '新增图书'; document.getElementById('bookId').value = ''; document.querySelectorAll('#modal input').forEach(i => i.value = ''); document.getElementById('bookStock').value = '1'; document.getElementById('modal').style.display = 'flex'; }
-    function editBook(id) { axios.get('/admin/books/list').then(res => { const b = res.data.data.find(x => x.id === id); if(b){ document.getElementById('modalTitle').innerText = '编辑图书'; document.getElementById('bookId').value = b.id; document.getElementById('bookName').value = b.name; document.getElementById('bookAuthor').value = b.author; document.getElementById('bookPublisher').value = b.publisher || ''; document.getElementById('bookCategory').value = b.category || ''; document.getElementById('bookIsbn').value = b.isbn || ''; document.getElementById('bookStock').value = b.availableStock || 1; document.getElementById('modal').style.display = 'flex'; } }); }
-    function saveBook() { let book = { id: document.getElementById('bookId').value || null, name: document.getElementById('bookName').value, author: document.getElementById('bookAuthor').value, publisher: document.getElementById('bookPublisher').value, category: document.getElementById('bookCategory').value, isbn: document.getElementById('bookIsbn').value, availableStock: parseInt(document.getElementById('bookStock').value) || 1, status: '可借' }; if(!book.name || !book.author) return alert('请填写书名和作者'); let url = book.id ? '/admin/books/update' : '/admin/books/add'; let method = book.id ? 'put' : 'post'; axios[method](url, book).then(() => { closeModal(); loadBooks(); alert(book.id ? '修改成功' : '新增成功'); }); }
-    function deleteBook(id) { if(confirm('确定删除？')) axios.delete('/admin/books/delete/' + id).then(() => loadBooks()); }
+
+    function showAddModal() {
+        document.getElementById('modalTitle').innerText = '新增图书';
+        document.getElementById('bookId').value = '';
+        document.querySelectorAll('#modal input').forEach(i => i.value = '');
+        document.getElementById('bookStock').value = '1';
+        document.getElementById('modal').style.display = 'flex';
+    }
+
+    function editBook(id) {
+        axios.get('/admin/books/list').then(res => {
+            const b = res.data.data.find(x => x.bookId === id);  // ✅ 改为 bookId
+            if(b) {
+                document.getElementById('modalTitle').innerText = '编辑图书';
+                document.getElementById('bookId').value = b.bookId;  // ✅ 改为 bookId
+                document.getElementById('bookName').value = b.bookName;  // ✅ 改为 bookName
+                document.getElementById('bookAuthor').value = b.author;
+                document.getElementById('bookPublisher').value = b.publisher || '';
+                document.getElementById('bookCategory').value = b.categoryId || '';
+                document.getElementById('bookIsbn').value = b.isbn || '';
+                document.getElementById('bookStock').value = b.availableStock || 1;
+                document.getElementById('modal').style.display = 'flex';
+            }
+        });
+    }
+
+    function saveBook() {
+        let book = {
+            bookId: document.getElementById('bookId').value || null,  // ✅ 改为 bookId
+            bookName: document.getElementById('bookName').value,      // ✅ 改为 bookName
+            author: document.getElementById('bookAuthor').value,
+            publisher: document.getElementById('bookPublisher').value,
+            categoryId: document.getElementById('bookCategory').value, // ✅ 改为 categoryId
+            isbn: document.getElementById('bookIsbn').value,
+            availableStock: parseInt(document.getElementById('bookStock').value) || 1
+        };
+        if(!book.bookName || !book.author) return alert('请填写书名和作者');
+        let url = book.bookId ? '/admin/books/update' : '/admin/books/add';
+        let method = book.bookId ? 'put' : 'post';
+        axios[method](url, book).then(() => {
+            closeModal();
+            loadBooks();
+            alert(book.bookId ? '修改成功' : '新增成功');
+        });
+    }
+
+    function deleteBook(id) {
+        if(confirm('确定删除？'))
+            axios.delete('/admin/books/delete/' + id).then(() => loadBooks());
+    }
+
     function closeModal() { document.getElementById('modal').style.display = 'none'; }
+
     loadBooks();
 </script>
 </body>

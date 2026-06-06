@@ -23,23 +23,16 @@ public class BorrowController {
     @Autowired
     private DataService dataService;
 
-    // ========== 页面跳转 ==========
-
     @GetMapping("/borrows")
     public String borrowsPage() {
         return "admin/borrows";
     }
 
-    // ========== API 接口 ==========
-
-    // 获取借阅记录列表
     @GetMapping("/borrows/list")
     @ResponseBody
     public Result getBorrowList(@RequestParam(required = false) String keyword) {
         List<BorrowRecord> result = dataService.getAllBorrowRecords();
         if (keyword != null && !keyword.trim().isEmpty()) {
-            // 注意：BorrowRecord 没有 readerName 和 bookName，需要从关联查询获取
-            // 这里暂时只按 readerId 和 bookId 过滤（简单处理）
             result = result.stream()
                     .filter(b -> b.getReaderId().toString().contains(keyword)
                             || b.getBookId().toString().contains(keyword))
@@ -48,7 +41,6 @@ public class BorrowController {
         return Result.success(result);
     }
 
-    // 获取可借图书列表
     @GetMapping("/borrows/available-books")
     @ResponseBody
     public Result getAvailableBooks() {
@@ -56,7 +48,6 @@ public class BorrowController {
         return Result.success(available);
     }
 
-    // 获取所有启用中的读者列表
     @GetMapping("/borrows/readers")
     @ResponseBody
     public Result getReaders() {
@@ -71,62 +62,54 @@ public class BorrowController {
     @ResponseBody
     public Result borrowBook(@RequestParam Integer readerId,
                              @RequestParam Long bookId) {
-        // 1. 查找读者
         Reader reader = dataService.getReaderById(readerId);
         if (reader == null) {
             return Result.fail("读者不存在");
         }
 
-        // 2. 查找图书
         Book book = dataService.getBookById(bookId);
         if (book == null) {
             return Result.fail("图书不存在");
         }
 
-        // 3. 检查图书是否可借
         if (!"可借".equals(book.getStatus())) {
             return Result.fail("图书已被借出");
         }
 
-        // 4. 检查库存
         if (book.getAvailableStock() == null || book.getAvailableStock() <= 0) {
             return Result.fail("图书库存不足，无法借阅");
         }
 
-        // 5. 检查读者借阅数量（最多借5本）
         List<BorrowRecord> readerBorrows = dataService.getBorrowRecordsByReaderId(readerId);
         long currentBorrowCount = readerBorrows.stream()
-                .filter(b -> b.getStatus() != null && b.getStatus() == 1)  // status=1 表示借出中
+                .filter(b -> "借出中".equals(b.getStatus()))  // ✅ 改为字符串比较
                 .count();
         if (currentBorrowCount >= 5) {
             return Result.fail("您已借阅5本图书，已达到上限，无法继续借阅");
         }
 
-        // 6. 检查读者是否有逾期未还图书
         boolean hasOverdue = readerBorrows.stream()
-                .anyMatch(b -> b.getStatus() != null && b.getStatus() == 1
+                .anyMatch(b -> "借出中".equals(b.getStatus())  // ✅ 改为字符串比较
                         && b.getDueTime() != null && b.getDueTime().before(new Date()));
         if (hasOverdue) {
             return Result.fail("该读者有逾期图书未还，无法继续借书");
         }
 
-        // 7. 创建借阅记录
         Calendar cal = Calendar.getInstance();
-        cal.add(Calendar.DAY_OF_MONTH, 14); // 借期14天
+        cal.add(Calendar.DAY_OF_MONTH, 14);
         Date dueTime = cal.getTime();
 
         BorrowRecord record = new BorrowRecord();
         record.setReaderId(readerId);
-        record.setBookId(bookId.intValue());  // Long → Integer
+        record.setBookId(bookId.intValue());
         record.setBorrowTime(new Date());
         record.setDueTime(dueTime);
-        record.setStatus(1);  // 1=借出中
+        record.setStatus("借出中");  // ✅ 改为字符串
         record.setReturnTime(null);
         record.setOverdueDays(0);
 
         dataService.addBorrowRecord(record);
 
-        // 8. 更新图书状态和库存
         book.setAvailableStock(book.getAvailableStock() - 1);
         dataService.updateBook(book);
 
@@ -140,12 +123,11 @@ public class BorrowController {
     public Result returnBook(@PathVariable Integer id) {
         List<BorrowRecord> allRecords = dataService.getAllBorrowRecords();
         for (BorrowRecord record : allRecords) {
-            if (record.getBorrowId().equals(id) && record.getStatus() == 1) {
+            if (record.getBorrowId().equals(id) && "借出中".equals(record.getStatus())) {  // ✅ 改为字符串比较
                 record.setReturnTime(new Date());
-                record.setStatus(2);  // 2=已归还
+                record.setStatus("已归还");  // ✅ 改为字符串
                 dataService.updateBorrowRecord(record);
 
-                // 更新图书状态和库存
                 Book book = dataService.getBookById(record.getBookId().longValue());
                 if (book != null) {
                     book.setAvailableStock(book.getAvailableStock() + 1);
@@ -165,13 +147,11 @@ public class BorrowController {
     public Result renewBook(@PathVariable Integer id) {
         List<BorrowRecord> allRecords = dataService.getAllBorrowRecords();
         for (BorrowRecord record : allRecords) {
-            if (record.getBorrowId().equals(id) && record.getStatus() == 1) {
-                // 检查是否逾期
+            if (record.getBorrowId().equals(id) && "借出中".equals(record.getStatus())) {  // ✅ 改为字符串比较
                 if (record.getDueTime() != null && record.getDueTime().before(new Date())) {
                     return Result.fail("图书已逾期，无法续借，请先还书");
                 }
 
-                // 续借14天
                 Calendar cal = Calendar.getInstance();
                 cal.setTime(record.getDueTime());
                 cal.add(Calendar.DAY_OF_MONTH, 14);
@@ -184,8 +164,6 @@ public class BorrowController {
         }
         return Result.fail("借阅记录不存在或已归还");
     }
-
-    // ========== 辅助方法 ==========
 
     @GetMapping("/borrows/record/{id}")
     @ResponseBody

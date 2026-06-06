@@ -3,10 +3,12 @@ package com.example.librarysystem.service;
 import com.example.librarysystem.entity.Book;
 import com.example.librarysystem.entity.BorrowRecord;
 import com.example.librarysystem.entity.Reader;
+import com.example.librarysystem.entity.GlobalNotice;
+import com.example.librarysystem.mapper.BorrowRecordMapper;
 import com.example.librarysystem.utils.Result;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-import com.example.librarysystem.entity.GlobalNotice;
+
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -22,7 +24,10 @@ public class DataService {
     @Autowired
     private BorrowService borrowService;
 
-    // ========== 图书相关（完全使用队友的 BookService） ==========
+    @Autowired
+    private BorrowRecordMapper borrowRecordMapper;  // ✅ 添加 Mapper
+
+    // ========== 图书相关 ==========
     public List<Book> getAllBooks() {
         Result<List<Book>> result = bookService.list();
         if (result != null && result.getCode() == 200) {
@@ -56,7 +61,7 @@ public class DataService {
         bookService.delete(id.intValue());
     }
 
-    // ========== 读者相关（使用队友的 ReaderService） ==========
+    // ========== 读者相关 ==========
     public List<Reader> getAllReaders() {
         Result<List<Reader>> result = readerService.list();
         if (result != null && result.getCode() == 200) {
@@ -84,119 +89,45 @@ public class DataService {
         readerService.delete(id);
     }
 
-    // ========== 借阅相关（Mock 数据，适配队友的 BorrowRecord） ==========
-    private static List<BorrowRecord> borrowList = new ArrayList<>();
-    private static Integer nextBorrowId = 4;
-
-    static {
-        // 初始化 Mock 借阅数据（使用 setter 方式，适配队友的 BorrowRecord）
-        Calendar cal = Calendar.getInstance();
-
-        // 借阅记录1：读者ID=1 借了 图书ID=1
-        cal.add(Calendar.DAY_OF_MONTH, -5);
-        Date borrowDate1 = cal.getTime();
-        cal.add(Calendar.DAY_OF_MONTH, 9);
-        Date dueDate1 = cal.getTime();
-
-        BorrowRecord record1 = new BorrowRecord();
-        record1.setBorrowId(1);
-        record1.setReaderId(1);
-        record1.setBookId(1);
-        record1.setBorrowTime(borrowDate1);
-        record1.setDueTime(dueDate1);
-        record1.setReturnTime(null);
-        record1.setStatus(1);  // 1=借出中
-        record1.setOverdueDays(0);
-        borrowList.add(record1);
-
-        // 借阅记录2：读者ID=2 借了 图书ID=2（已归还）
-        cal = Calendar.getInstance();
-        cal.add(Calendar.DAY_OF_MONTH, -10);
-        Date borrowDate2 = cal.getTime();
-        cal.add(Calendar.DAY_OF_MONTH, 14);
-        Date dueDate2 = cal.getTime();
-
-        BorrowRecord record2 = new BorrowRecord();
-        record2.setBorrowId(2);
-        record2.setReaderId(2);
-        record2.setBookId(2);
-        record2.setBorrowTime(borrowDate2);
-        record2.setDueTime(dueDate2);
-        record2.setReturnTime(new Date());
-        record2.setStatus(2);  // 2=已归还
-        record2.setOverdueDays(0);
-        borrowList.add(record2);
-
-        // 借阅记录3：读者ID=1 借了 图书ID=4
-        BorrowRecord record3 = new BorrowRecord();
-        record3.setBorrowId(3);
-        record3.setReaderId(1);
-        record3.setBookId(4);
-        record3.setBorrowTime(new Date());
-        record3.setDueTime(getDueDate(14));
-        record3.setReturnTime(null);
-        record3.setStatus(1);  // 1=借出中
-        record3.setOverdueDays(0);
-        borrowList.add(record3);
-    }
-
-    private static Date getDueDate(int days) {
-        Calendar cal = Calendar.getInstance();
-        cal.add(Calendar.DAY_OF_MONTH, days);
-        return cal.getTime();
-    }
+    // ========== 借阅相关（使用 Mapper 直接查询数据库） ==========
 
     public List<BorrowRecord> getAllBorrowRecords() {
-        return new ArrayList<>(borrowList);
+        return borrowRecordMapper.selectAll();
     }
 
     public List<BorrowRecord> getBorrowRecordsByReaderId(Integer readerId) {
-        return getAllBorrowRecords().stream()
-                .filter(r -> r.getReaderId().equals(readerId))
-                .collect(Collectors.toList());
+        return borrowRecordMapper.selectByReaderId(readerId);
     }
 
     public void addBorrowRecord(BorrowRecord record) {
-        Result result = borrowService.borrowBook(record.getReaderId(), record.getBookId());
-        if (result != null && result.getCode() == 200) {
-            record.setBorrowId(nextBorrowId++);
-            borrowList.add(record);
-        }
+        borrowRecordMapper.insert(record);
     }
 
     public void updateBorrowRecord(BorrowRecord record) {
-        for (int i = 0; i < borrowList.size(); i++) {
-            if (borrowList.get(i).getBorrowId().equals(record.getBorrowId())) {
-                borrowList.set(i, record);
-                break;
-            }
-        }
+        borrowRecordMapper.update(record);
     }
 
     public void returnBook(Integer borrowId) {
-        borrowService.returnBook(borrowId);
-        for (BorrowRecord record : borrowList) {
-            if (record.getBorrowId().equals(borrowId)) {
-                record.setReturnTime(new Date());
-                record.setStatus(2);
-                break;
-            }
+        BorrowRecord record = borrowRecordMapper.selectById(borrowId);
+        if (record != null) {
+            record.setReturnTime(new Date());
+            record.setStatus("已归还");
+            borrowRecordMapper.update(record);
         }
     }
 
     public void renewBook(Integer borrowId) {
-        borrowService.renewBook(borrowId);
-        for (BorrowRecord record : borrowList) {
-            if (record.getBorrowId().equals(borrowId)) {
-                Calendar cal = Calendar.getInstance();
-                cal.setTime(record.getDueTime());
-                cal.add(Calendar.DAY_OF_MONTH, 14);
-                record.setDueTime(cal.getTime());
-                break;
-            }
+        BorrowRecord record = borrowRecordMapper.selectById(borrowId);
+        if (record != null) {
+            Calendar cal = Calendar.getInstance();
+            cal.setTime(record.getDueTime());
+            cal.add(Calendar.DAY_OF_MONTH, 14);
+            record.setDueTime(cal.getTime());
+            borrowRecordMapper.update(record);
         }
     }
-    // ========== 全局公告相关（独立 Mock 数据） ==========
+
+    // ========== 全局公告相关 ==========
     private static List<GlobalNotice> noticeList = new ArrayList<>();
     private static Integer nextNoticeId = 3;
 
