@@ -12,13 +12,13 @@
     </select>
 
     <insert id="insert" parameterType="com.example.librarysystem.entity.Reader">
-        insert into reader(reader_no, reader_name, gender, college, major, identity_type, phone, password, status)
-        values(#{readerNo}, #{readerName}, #{gender}, #{college}, #{major}, #{identityType}, #{phone}, #{password}, #{status})
+        insert into reader(reader_no, reader_name, gender, college, major, class_name, identity_type, phone, password, status)
+        values(#{readerNo}, #{readerName}, #{gender}, #{college}, #{major}, #{className}, #{identityType}, #{phone}, #{password}, #{status})
     </insert>
 
     <update id="update" parameterType="com.example.librarysystem.entity.Reader">
         update reader set reader_no=#{readerNo}, reader_name=#{readerName}, gender=#{gender}, college=#{college},
-                          major=#{major}, identity_type=#{identityType}, phone=#{phone}, password=#{password}, status=#{status}
+                          major=#{major}, class_name=#{className}, identity_type=#{identityType}, phone=#{phone}, password=#{password}, status=#{status}
         where reader_id=#{readerId}
     </update>
 

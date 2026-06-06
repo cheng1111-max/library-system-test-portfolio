@@ -12,14 +12,14 @@
     </select>
 
     <insert id="insert" parameterType="com.example.librarysystem.entity.Book">
-        insert into book(isbn, book_name, author, publisher, publish_date, location, total_stock, available_stock, category_id, book_intro)
-        values(#{isbn}, #{bookName}, #{author}, #{publisher}, #{publishDate}, #{location}, #{totalStock}, #{availableStock}, #{categoryId}, #{bookIntro})
+        insert into book(isbn, book_name, author, publisher, publish_date, location, total_stock, available_stock, category, book_intro)
+        values(#{isbn}, #{bookName}, #{author}, #{publisher}, #{publishDate}, #{location}, #{totalStock}, #{availableStock}, #{category}, #{bookIntro})
     </insert>
 
     <update id="update" parameterType="com.example.librarysystem.entity.Book">
         update book set isbn=#{isbn}, book_name=#{bookName}, author=#{author}, publisher=#{publisher},
                         publish_date=#{publishDate}, location=#{location}, total_stock=#{totalStock}, available_stock=#{availableStock},
-                        category_id=#{categoryId}, book_intro=#{bookIntro} where book_id=#{bookId}
+                        category=#{category}, book_intro=#{bookIntro} where book_id=#{bookId}
     </update>
 
     <delete id="deleteById" parameterType="java.lang.Integer">
