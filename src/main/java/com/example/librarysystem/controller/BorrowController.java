@@ -1,5 +1,6 @@
 package com.example.librarysystem.controller;
 
+import com.example.librarysystem.service.BorrowService;
 import com.example.librarysystem.service.DataService;
 import com.example.librarysystem.utils.Result;
 import com.example.librarysystem.entity.Book;
@@ -22,6 +23,9 @@ public class BorrowController {
 
     @Autowired
     private DataService dataService;
+
+    @Autowired
+    private BorrowService borrowService;
 
     @GetMapping("/borrows")
     public String borrowsPage() {
@@ -84,8 +88,8 @@ public class BorrowController {
         long currentBorrowCount = readerBorrows.stream()
                 .filter(b -> "借出中".equals(b.getStatus()))  // ✅ 改为字符串比较
                 .count();
-        if (currentBorrowCount >= 5) {
-            return Result.fail("您已借阅5本图书，已达到上限，无法继续借阅");
+        if (currentBorrowCount >= 10) {
+            return Result.fail("您已借阅10本图书，已达到上限，无法继续借阅");
         }
 
         boolean hasOverdue = readerBorrows.stream()
@@ -96,7 +100,7 @@ public class BorrowController {
         }
 
         Calendar cal = Calendar.getInstance();
-        cal.add(Calendar.DAY_OF_MONTH, 14);
+        cal.add(Calendar.DAY_OF_MONTH, 30);
         Date dueTime = cal.getTime();
 
         BorrowRecord record = new BorrowRecord();
@@ -154,7 +158,7 @@ public class BorrowController {
 
                 Calendar cal = Calendar.getInstance();
                 cal.setTime(record.getDueTime());
-                cal.add(Calendar.DAY_OF_MONTH, 14);
+                cal.add(Calendar.DAY_OF_MONTH, 30);
                 record.setDueTime(cal.getTime());
                 dataService.updateBorrowRecord(record);
 
@@ -176,5 +180,11 @@ public class BorrowController {
             return Result.fail("记录不存在");
         }
         return Result.success(record);
+    }
+
+    @PostMapping("/borrows/remind-overdue")
+    @ResponseBody
+    public Result remindOverdueReaders() {
+        return borrowService.remindOverdueReaders();
     }
 }

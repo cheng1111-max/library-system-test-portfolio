@@ -25,11 +25,29 @@
         .welcome-card h2 { color: #333; margin-bottom: 10px; }
         .welcome-card i { font-size: 48px; color: #667eea; margin-bottom: 15px; }
         .feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 25px; }
-        .feature-card { background: white; border-radius: 16px; padding: 20px; text-align: center; transition: all 0.3s; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+        .feature-card { background: white; border-radius: 16px; padding: 20px; text-align: center; transition: all 0.3s; box-shadow: 0 2px 12px rgba(0,0,0,0.08); cursor: pointer; }
         .feature-card:hover { transform: translateY(-5px); box-shadow: 0 5px 20px rgba(0,0,0,0.12); }
         .feature-card i { font-size: 36px; color: #667eea; margin-bottom: 12px; }
         .feature-card h3 { color: #333; margin-bottom: 8px; }
         .feature-card p { color: #666; font-size: 13px; }
+        .reminder-card { background: white; border-radius: 16px; padding: 24px; margin-top: 25px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+        .reminder-card h2 { color: #333; font-size: 18px; margin-bottom: 15px; display: flex; align-items: center; gap: 8px; }
+        .reminder-section { margin-top: 15px; }
+        .reminder-title { font-size: 14px; font-weight: bold; padding: 8px 12px; border-radius: 8px; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+        .reminder-title.overdue { background: #fff0f0; color: #e74c3c; }
+        .reminder-title.upcoming { background: #fff8e1; color: #f39c12; }
+        .reminder-title.active { background: #e8f4fd; color: #3498db; }
+        .reminder-item { padding: 12px 15px; background: #fafafa; border-radius: 10px; margin-bottom: 8px; border-left: 4px solid #ddd; display: flex; justify-content: space-between; align-items: center; }
+        .reminder-item.overdue { border-left-color: #e74c3c; background: #fffafa; }
+        .reminder-item.upcoming { border-left-color: #f39c12; background: #fffdf5; }
+        .reminder-item.active { border-left-color: #3498db; background: #f7fbff; }
+        .tag-active { background: #3498db; color: white; }
+        .reminder-item-title { font-weight: bold; color: #333; }
+        .reminder-item-sub { color: #666; font-size: 13px; margin-top: 4px; }
+        .reminder-tag { font-size: 12px; padding: 4px 10px; border-radius: 12px; white-space: nowrap; }
+        .tag-overdue { background: #e74c3c; color: white; }
+        .tag-upcoming { background: #f39c12; color: white; }
+        .empty-reminder { color: #95a5a6; text-align: center; padding: 20px; font-size: 14px; }
         @media (max-width: 768px) { .feature-grid { grid-template-columns: 1fr; gap: 12px; } }
     </style>
 </head>
@@ -49,6 +67,7 @@
         <li><a href="/reader/books"><i class="fas fa-search"></i> 图书查询</a></li>
         <li><a href="/reader/my-borrows"><i class="fas fa-list-alt"></i> 我的借阅</a></li>
         <li><a href="/reader/profile"><i class="fas fa-user"></i> 个人信息</a></li>
+        <li><a href="/reader/my-notices"><i class="fas fa-bell"></i> 我的通知</a></li>
         <li><a href="/reader/notices"><i class="fas fa-bullhorn"></i> 系统公告</a></li>
     </ul>
 </div>
@@ -58,6 +77,13 @@
         <i class="fas fa-hand-peace"></i>
         <h2>欢迎回来，<span th:text="${reader != null ? reader.readerName : '读者'}">读者</span>！</h2>
         <p>今天是 <span id="currentDate"></span>，开始您的阅读之旅吧~</p>
+    </div>
+
+    <div class="reminder-card">
+        <h2><i class="fas fa-bell" style="color:#e67e22;"></i> 借阅提醒</h2>
+        <div id="reminderContent">
+            <div class="empty-reminder">正在加载您的借阅信息...</div>
+        </div>
     </div>
 
     <div class="feature-grid">
@@ -79,11 +105,96 @@
     </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 <script>
     function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); document.querySelector('.sidebar-overlay').style.display = document.getElementById('sidebar').classList.contains('open') ? 'block' : 'none'; }
     function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); document.querySelector('.sidebar-overlay').style.display = 'none'; }
     function displayCurrentDate() { const now = new Date(); document.getElementById('currentDate').innerText = `${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日 ${['周日','周一','周二','周三','周四','周五','周六'][now.getDay()]}`; }
+
+    function formatDate(d) {
+        try {
+            if (!d) return '-';
+            const date = new Date(d);
+            return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+        } catch (e) { return d; }
+    }
+
+    function loadBorrowSummary() {
+        axios.get('/reader/borrow-summary').then(function(res) {
+            const container = document.getElementById('reminderContent');
+            if (!res.data || res.data.code !== 200 || !res.data.data) {
+                container.innerHTML = '<div class="empty-reminder">暂无借阅提醒</div>';
+                return;
+            }
+            const data = res.data.data;
+            const overdueList = data.overdueList || [];
+            const upcomingList = data.upcomingList || [];
+            const activeList = data.activeList || [];
+
+            if (overdueList.length === 0 && upcomingList.length === 0 && activeList.length === 0) {
+                container.innerHTML = '<div class="empty-reminder"><i class="fas fa-book" style="color:#95a5a6; margin-right:8px;"></i> 您目前没有借阅中的书籍</div>';
+                return;
+            }
+
+            let html = '';
+
+            // 逾期书籍
+            if (overdueList.length > 0) {
+                html += '<div class="reminder-section">';
+                html += '<div class="reminder-title overdue"><i class="fas fa-exclamation-circle"></i> 逾期未还（' + overdueList.length + '本）</div>';
+                overdueList.forEach(function(book) {
+                    html += '<div class="reminder-item overdue">';
+                    html += '<div>';
+                    html += '<div class="reminder-item-title">' + (book.bookName || '图书') + '</div>';
+                    html += '<div class="reminder-item-sub">应还日期：' + formatDate(book.dueTime) + '</div>';
+                    html += '</div>';
+                    html += '<span class="reminder-tag tag-overdue">已逾期' + (book.overdueDays || 0) + '天</span>';
+                    html += '</div>';
+                });
+                html += '</div>';
+            }
+
+            // 即将到期书籍
+            if (upcomingList.length > 0) {
+                html += '<div class="reminder-section">';
+                html += '<div class="reminder-title upcoming"><i class="fas fa-clock"></i> 即将到期（' + upcomingList.length + '本）</div>';
+                upcomingList.forEach(function(book) {
+                    html += '<div class="reminder-item upcoming">';
+                    html += '<div>';
+                    html += '<div class="reminder-item-title">' + (book.bookName || '图书') + '</div>';
+                    html += '<div class="reminder-item-sub">应还日期：' + formatDate(book.dueTime) + '</div>';
+                    html += '</div>';
+                    html += '<span class="reminder-tag tag-upcoming">还剩' + (book.overdueDays || 0) + '天</span>';
+                    html += '</div>';
+                });
+                html += '</div>';
+            }
+
+            // 正常借阅中
+            if (activeList.length > 0) {
+                html += '<div class="reminder-section">';
+                html += '<div class="reminder-title active"><i class="fas fa-book-open"></i> 借阅中（' + activeList.length + '本）</div>';
+                activeList.forEach(function(book) {
+                    html += '<div class="reminder-item active">';
+                    html += '<div>';
+                    html += '<div class="reminder-item-title">' + (book.bookName || '图书') + '</div>';
+                    html += '<div class="reminder-item-sub">应还日期：' + formatDate(book.dueTime) + '</div>';
+                    html += '</div>';
+                    html += '<span class="reminder-tag tag-active">还剩' + (book.overdueDays || 0) + '天</span>';
+                    html += '</div>';
+                });
+                html += '</div>';
+            }
+
+            container.innerHTML = html;
+        }).catch(function(err) {
+            console.error('加载借阅提醒失败:', err);
+            document.getElementById('reminderContent').innerHTML = '<div class="empty-reminder">加载失败，请刷新页面重试</div>';
+        });
+    }
+
     displayCurrentDate();
+    loadBorrowSummary();
 </script>
 </body>
 </html>

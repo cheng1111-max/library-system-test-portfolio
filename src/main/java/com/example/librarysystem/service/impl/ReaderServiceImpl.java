@@ -44,6 +44,19 @@ public class ReaderServiceImpl implements ReaderService {
 
     @Override
     public Result update(Reader reader) {
+        if (reader.getReaderId() == null) {
+            return Result.fail("读者ID不能为空");
+        }
+
+        Reader existingReader = readerMapper.selectById(reader.getReaderId());
+        if (existingReader == null) {
+            return Result.fail("读者不存在");
+        }
+
+        if (reader.getReaderName() != null && !reader.getReaderName().equals(existingReader.getReaderName())) {
+            return Result.fail("姓名不可修改");
+        }
+
         readerMapper.update(reader);
         return Result.success("修改成功");
     }

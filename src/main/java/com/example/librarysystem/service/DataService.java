@@ -2,9 +2,11 @@ package com.example.librarysystem.service;
 
 import com.example.librarysystem.entity.Book;
 import com.example.librarysystem.entity.BorrowRecord;
+import com.example.librarysystem.entity.Notice;
 import com.example.librarysystem.entity.Reader;
 import com.example.librarysystem.entity.GlobalNotice;
 import com.example.librarysystem.mapper.BorrowRecordMapper;
+import com.example.librarysystem.mapper.NoticeMapper;
 import com.example.librarysystem.utils.Result;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -26,6 +28,9 @@ public class DataService {
 
     @Autowired
     private BorrowRecordMapper borrowRecordMapper;  // ✅ 添加 Mapper
+
+    @Autowired
+    private NoticeMapper noticeMapper;  // 个人通知 Mapper
 
     // ========== 图书相关 ==========
     public List<Book> getAllBooks() {
@@ -172,5 +177,14 @@ public class DataService {
 
     public void deleteNotice(Integer id) {
         noticeList.removeIf(n -> n.getId().equals(id));
+    }
+
+    // ========== 个人通知相关 ==========
+    public List<Notice> getNoticesByReaderId(Integer readerId) {
+        return noticeMapper.selectByReaderId(readerId);
+    }
+
+    public void addNotice(Notice notice) {
+        noticeMapper.insert(notice);
     }
 }

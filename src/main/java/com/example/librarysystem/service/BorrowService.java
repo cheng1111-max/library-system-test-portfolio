@@ -6,4 +6,5 @@ public interface BorrowService {
     Result borrowBook(Integer readerId, Integer bookId);
     Result returnBook(Integer borrowId);
     Result renewBook(Integer borrowId);
+    Result remindOverdueReaders();
 }

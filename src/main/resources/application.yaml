@@ -8,6 +8,12 @@ spring:
     username: root
     password: 123456
     driver-class-name: com.mysql.cj.jdbc.Driver
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:sql/library_db.sql
+      continue-on-error: false
+      separator: ;
 
 mybatis:
   mapper-locations: classpath:mapper/**/*.xml

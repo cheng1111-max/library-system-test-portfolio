@@ -81,4 +81,65 @@ public class NoticeController {
         model.addAttribute("notice", notice);
         return "reader/notice-detail";
     }
+
+    // ========== 个人通知（来自 notice 表） ==========
+    @GetMapping("/reader/my-notices")
+    public String myNoticesPage(HttpSession session, Model model) {
+        model.addAttribute("reader", session.getAttribute("reader"));
+        return "reader/my-notices";
+    }
+
+    @GetMapping("/reader/my-notices/list")
+    @ResponseBody
+    public Result getMyNotices(HttpSession session) {
+        com.example.librarysystem.entity.Reader reader = (com.example.librarysystem.entity.Reader) session.getAttribute("reader");
+        if (reader == null) {
+            return Result.fail("请先登录");
+        }
+        return Result.success(dataService.getNoticesByReaderId(reader.getReaderId()));
+    }
+
+    // ========== 首页借阅提醒（逾期+即将到期） ==========
+    @GetMapping("/reader/borrow-summary")
+    @ResponseBody
+    public Result getBorrowSummary(HttpSession session) {
+        com.example.librarysystem.entity.Reader reader = (com.example.librarysystem.entity.Reader) session.getAttribute("reader");
+        if (reader == null) {
+            return Result.fail("请先登录");
+        }
+
+        java.util.Map<String, Object> summary = new java.util.HashMap<>();
+        java.util.List<com.example.librarysystem.entity.BorrowRecord> all =
+            dataService.getBorrowRecordsByReaderId(reader.getReaderId());
+
+        java.util.List<com.example.librarysystem.entity.BorrowRecord> overdueList = new java.util.ArrayList<>();
+        java.util.List<com.example.librarysystem.entity.BorrowRecord> upcomingList = new java.util.ArrayList<>();
+        java.util.List<com.example.librarysystem.entity.BorrowRecord> activeList = new java.util.ArrayList<>();
+
+        long nowMs = System.currentTimeMillis();
+        long oneDay = 24L * 60 * 60 * 1000;
+        for (com.example.librarysystem.entity.BorrowRecord br : all) {
+            if (br.getReturnTime() != null) continue;
+            if (br.getDueTime() == null) continue;
+            long daysLeft = (br.getDueTime().getTime() - nowMs) / oneDay;
+            if (daysLeft < 0) {
+                br.setOverdueDays((int) Math.abs(daysLeft));
+                overdueList.add(br);
+            } else if (daysLeft <= 7) {
+                br.setOverdueDays((int) daysLeft);
+                upcomingList.add(br);
+            } else {
+                br.setOverdueDays((int) daysLeft);
+                activeList.add(br);
+            }
+        }
+
+        summary.put("overdueList", overdueList);
+        summary.put("upcomingList", upcomingList);
+        summary.put("activeList", activeList);
+        summary.put("overdueCount", overdueList.size());
+        summary.put("upcomingCount", upcomingList.size());
+        summary.put("activeCount", activeList.size());
+        return Result.success(summary);
+    }
 }

@@ -38,15 +38,22 @@
         .status-overdue { background: #ffebee; color: #f44336; }
         .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 1000; }
         .modal-content { background: white; padding: 25px; border-radius: 16px; width: 400px; max-width: 90%; }
-        .modal-content select { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 8px; }
+        .custom-select { position: relative; margin: 10px 0; }
+        .custom-select-trigger { width: 100%; padding: 10px 35px 10px 10px; border: 1px solid #ddd; border-radius: 8px; background: white; cursor: pointer; text-align: left; font-size: 14px; color: #333; position: relative; }
+        .custom-select-trigger::after { content: '▼'; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 10px; color: #999; }
+        .custom-select-options { position: absolute; top: 100%; left: 0; right: 0; background: white; border: 1px solid #ddd; border-radius: 8px; margin-top: 5px; max-height: 300px; overflow-y: auto; z-index: 1001; box-shadow: 0 4px 12px rgba(0,0,0,0.15); display: none; }
+        .custom-select-options.show { display: block; }
+        .custom-select-options div { padding: 10px 12px; cursor: pointer; font-size: 14px; }
+        .custom-select-options div:hover { background: #f0f5ff; color: #667eea; }
+        .custom-select-options div.selected { background: #667eea; color: white; }
     </style>
 </head>
 <body>
 <div class="header"><div style="display: flex; align-items: center;"><button class="menu-toggle" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button><h1><i class="fas fa-exchange-alt"></i> 借阅管理</h1></div><div><a href="/admin/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i> 退出</a></div></div>
 <div class="sidebar-overlay" onclick="closeSidebar()"></div>
 <div class="sidebar" id="sidebar"><ul><li><a href="/admin/index"><i class="fas fa-tachometer-alt"></i> 首页</a></li><li><a href="/admin/books"><i class="fas fa-book"></i> 图书管理</a></li><li><a href="/reader/manage"><i class="fas fa-users"></i> 读者管理</a></li><li><a href="/admin/borrows" class="active"><i class="fas fa-exchange-alt"></i> 借阅管理</a></li><li><a href="/admin/notices"><i class="fas fa-bullhorn"></i> 公告管理</a></li></ul></div>
-<div class="content"><div class="card"><h2><i class="fas fa-list-alt"></i> 借阅记录</h2><div class="search-box"><input type="text" id="keyword" placeholder="搜索读者名或书名..."><button class="btn btn-primary" onclick="searchRecords()"><i class="fas fa-search"></i> 搜索</button><button class="btn btn-primary" onclick="showBorrowModal()"><i class="fas fa-hand-holding"></i> 借书</button></div><div class="table-wrapper"><table id="borrowTable"><thead><tr><th>ID</th><th>读者</th><th>书名</th><th>借书日期</th><th>应还日期</th><th>状态</th><th>操作</th></tr></thead><tbody id="borrowTableBody"></tbody></table></div></div></div>
-<div id="borrowModal" class="modal"><div class="modal-content"><h3><i class="fas fa-hand-holding-heart"></i> 借书</h3><select id="readerSelect"><option value="">请选择读者</option></select><select id="bookSelect"><option value="">请选择图书</option></select><button class="btn btn-primary" onclick="doBorrow()">确认借书</button><button class="btn" onclick="closeBorrowModal()">取消</button></div></div>
+<div class="content"><div class="card"><h2><i class="fas fa-list-alt"></i> 借阅记录</h2><div class="search-box"><input type="text" id="keyword" placeholder="搜索读者名或书名..."><button class="btn btn-primary" onclick="searchRecords()"><i class="fas fa-search"></i> 搜索</button><button class="btn btn-primary" onclick="showBorrowModal()"><i class="fas fa-hand-holding"></i> 借书</button><button class="btn btn-warning" onclick="remindOverdue()"><i class="fas fa-bell"></i> 一键逾期提醒</button></div><div class="table-wrapper"><table id="borrowTable"><thead><tr><th>ID</th><th>读者</th><th>书名</th><th>借书日期</th><th>应还日期</th><th>状态</th><th>操作</th></tr></thead><tbody id="borrowTableBody"></tbody></table></div></div></div>
+<div id="borrowModal" class="modal"><div class="modal-content"><h3><i class="fas fa-hand-holding-heart"></i> 借书</h3><div class="custom-select"><button type="button" class="custom-select-trigger" id="readerSelectTrigger" onclick="toggleDropdown('reader')">请选择读者</button><div class="custom-select-options" id="readerSelectOptions"></div></div><div class="custom-select"><button type="button" class="custom-select-trigger" id="bookSelectTrigger" onclick="toggleDropdown('book')">请选择图书</button><div class="custom-select-options" id="bookSelectOptions"></div></div><button class="btn btn-primary" onclick="doBorrow()">确认借书</button><button class="btn" onclick="closeBorrowModal()">取消</button></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 <script>
@@ -124,32 +131,98 @@
     }
 
     function showBorrowModal() {
+        var readerTrigger = document.getElementById('readerSelectTrigger');
+        var readerOptions = document.getElementById('readerSelectOptions');
+        var bookTrigger = document.getElementById('bookSelectTrigger');
+        var bookOptions = document.getElementById('bookSelectOptions');
+
+        readerTrigger.textContent = '请选择读者';
+        readerTrigger.setAttribute('data-value', '');
+        readerOptions.innerHTML = '';
+
+        bookTrigger.textContent = '请选择图书';
+        bookTrigger.setAttribute('data-value', '');
+        bookOptions.innerHTML = '';
+
         axios.get('/admin/borrows/readers').then(function(res) {
-            var sel = document.getElementById('readerSelect');
-            sel.innerHTML = '<option value="">请选择读者</option>';
             for (var i = 0; i < res.data.data.length; i++) {
                 var r = res.data.data[i];
-                sel.innerHTML += '<option value="' + r.readerId + '">' + r.readerName + ' (' + r.readerNo + ')</option>';
+                var div = document.createElement('div');
+                div.textContent = r.readerName + ' (' + r.readerNo + ')';
+                div.setAttribute('data-value', r.readerId);
+                div.onclick = function() {
+                    selectOption('reader', this);
+                };
+                readerOptions.appendChild(div);
             }
         });
+
         axios.get('/admin/borrows/available-books').then(function(res) {
-            var sel = document.getElementById('bookSelect');
-            sel.innerHTML = '<option value="">请选择图书</option>';
             for (var i = 0; i < res.data.data.length; i++) {
                 var b = res.data.data[i];
-                sel.innerHTML += '<option value="' + b.bookId + '">' + b.bookName + ' (库存:' + b.availableStock + ')</option>';
+                var div = document.createElement('div');
+                div.textContent = b.bookName + ' (库存:' + b.availableStock + ')';
+                div.setAttribute('data-value', b.bookId);
+                div.onclick = function() {
+                    selectOption('book', this);
+                };
+                bookOptions.appendChild(div);
             }
         });
+
         document.getElementById('borrowModal').style.display = 'flex';
     }
+
+    function toggleDropdown(type) {
+        var options = document.getElementById(type + 'SelectOptions');
+        var trigger = document.getElementById(type + 'SelectTrigger');
+
+        if (options.classList.contains('show')) {
+            options.classList.remove('show');
+            return;
+        }
+
+        document.querySelectorAll('.custom-select-options').forEach(function(el) {
+            el.classList.remove('show');
+        });
+
+        options.classList.add('show');
+
+        setTimeout(function() {
+            options.scrollTop = 0;
+        }, 0);
+    }
+
+    function selectOption(type, element) {
+        var trigger = document.getElementById(type + 'SelectTrigger');
+        var options = document.getElementById(type + 'SelectOptions');
+
+        trigger.textContent = element.textContent;
+        trigger.setAttribute('data-value', element.getAttribute('data-value'));
+
+        options.querySelectorAll('div').forEach(function(el) {
+            el.classList.remove('selected');
+        });
+        element.classList.add('selected');
+
+        options.classList.remove('show');
+    }
+
+    document.addEventListener('click', function(e) {
+        if (!e.target.closest('.custom-select')) {
+            document.querySelectorAll('.custom-select-options').forEach(function(el) {
+                el.classList.remove('show');
+            });
+        }
+    });
 
     function closeBorrowModal() {
         document.getElementById('borrowModal').style.display = 'none';
     }
 
     function doBorrow() {
-        var readerId = document.getElementById('readerSelect').value;
-        var bookId = document.getElementById('bookSelect').value;
+        var readerId = document.getElementById('readerSelectTrigger').getAttribute('data-value');
+        var bookId = document.getElementById('bookSelectTrigger').getAttribute('data-value');
         if (!readerId || !bookId) {
             alert('请选择读者和图书');
             return;
@@ -182,6 +255,18 @@
         axios.put('/admin/borrows/renew/' + id).then(function(res) {
             alert(res.data.message);
             loadRecords();
+        });
+    }
+
+    function remindOverdue() {
+        axios.post('/admin/borrows/remind-overdue').then(function(res) {
+            if (res.data.code === 200) {
+                alert(res.data.message);
+            } else {
+                alert('提醒失败：' + res.data.message);
+            }
+        }).catch(function(err) {
+            alert('提醒失败');
         });
     }
 

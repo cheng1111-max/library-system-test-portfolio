@@ -7,6 +7,10 @@
         select * from notice
     </select>
 
+    <select id="selectByReaderId" parameterType="java.lang.Integer" resultType="com.example.librarysystem.entity.Notice">
+        select * from notice where reader_id = #{readerId}
+    </select>
+
     <select id="selectById" parameterType="java.lang.Integer" resultType="com.example.librarysystem.entity.Notice">
         select * from notice where notice_id = #{noticeId}
     </select>
