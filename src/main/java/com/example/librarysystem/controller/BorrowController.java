@@ -34,14 +34,43 @@ public class BorrowController {
 
     @GetMapping("/borrows/list")
     @ResponseBody
-    public Result getBorrowList(@RequestParam(required = false) String keyword) {
+    public Result getBorrowList(@RequestParam(required = false) String keyword,
+                                @RequestParam(required = false) String filter) {
         List<BorrowRecord> result = dataService.getAllBorrowRecords();
+
+        // 筛选逻辑
+        if ("today".equals(filter)) {
+            Calendar todayStart = Calendar.getInstance();
+            todayStart.set(Calendar.HOUR_OF_DAY, 0);
+            todayStart.set(Calendar.MINUTE, 0);
+            todayStart.set(Calendar.SECOND, 0);
+            Date todayStartDate = todayStart.getTime();
+            result = result.stream()
+                    .filter(r -> r.getBorrowTime() != null && r.getBorrowTime().after(todayStartDate))
+                    .collect(Collectors.toList());
+            log.info("筛选今日借阅，共 {} 条", result.size());
+        } else if ("borrowed".equals(filter)) {
+            result = result.stream()
+                    .filter(r -> "借出中".equals(r.getStatus()))
+                    .collect(Collectors.toList());
+            log.info("筛选当前借出，共 {} 条", result.size());
+        } else if ("overdue".equals(filter)) {
+            result = result.stream()
+                    .filter(r -> "借出中".equals(r.getStatus())
+                            && r.getDueTime() != null
+                            && r.getDueTime().before(new Date()))
+                    .collect(Collectors.toList());
+            log.info("筛选逾期未还，共 {} 条", result.size());
+        }
+
+        // 关键词搜索
         if (keyword != null && !keyword.trim().isEmpty()) {
             result = result.stream()
                     .filter(b -> b.getReaderId().toString().contains(keyword)
                             || b.getBookId().toString().contains(keyword))
                     .collect(Collectors.toList());
         }
+
         return Result.success(result);
     }
 
@@ -70,7 +99,10 @@ public class BorrowController {
         if (reader == null) {
             return Result.fail("读者不存在");
         }
-
+        // 添加状态检查
+        if (reader.getStatus() == 0) {
+            return Result.fail("读者账号已被禁用，无法借书");
+        }
         Book book = dataService.getBookById(bookId);
         if (book == null) {
             return Result.fail("图书不存在");

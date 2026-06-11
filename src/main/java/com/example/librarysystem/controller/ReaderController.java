@@ -38,12 +38,27 @@ public class ReaderController {
 
         // 从数据库获取真实读者信息（用 readerNo 匹配账号）
         List<Reader> allReaders = dataService.getAllReaders();
+
+        //=================调试============================================
+        log.info("数据库中共有 {} 位读者", allReaders.size());  // ✅ 添加
+        log.info("第一位读者账号：{}", allReaders.isEmpty() ? "无" : allReaders.get(0).getReaderNo());  // ✅ 添加
+        //=========================调试结束=====================================
+
+
         Reader reader = allReaders.stream()
                 .filter(r -> readerAccount.equals(r.getReaderNo()))
                 .findFirst()
                 .orElse(null);
 
+        //====================调试========================================
+        log.info("匹配到的读者：{}", reader != null ? reader.getReaderName() : "null");  // ✅ 添加
+        //==========================调试结束==============================
+
         if (reader != null && password.equals(reader.getPassword())) {
+            // 添加状态检查
+            if (reader.getStatus() == 0) {
+                return Result.fail("账号已被禁用，请联系管理员");
+            }
             session.setAttribute("reader", reader);
             return Result.success("登录成功");
         }
@@ -90,10 +105,11 @@ public class ReaderController {
     public Result getReaderList(@RequestParam(required = false) String keyword) {
         List<Reader> result = dataService.getAllReaders();
         if (keyword != null && !keyword.trim().isEmpty()) {
+            String lowerKeyword = keyword.toLowerCase();
             result = result.stream()
-                    .filter(r -> (r.getReaderNo() != null && r.getReaderNo().contains(keyword))
-                            || (r.getReaderName() != null && r.getReaderName().contains(keyword))
-                            || (r.getPhone() != null && r.getPhone().contains(keyword)))
+                    .filter(r -> (r.getReaderNo() != null && r.getReaderNo().toLowerCase().contains(lowerKeyword))
+                            || (r.getReaderName() != null && r.getReaderName().toLowerCase().contains(lowerKeyword))
+                            || (r.getPhone() != null && r.getPhone().contains(keyword)))  // 手机号不需要转小写
                     .collect(Collectors.toList());
         }
         return Result.success(result);

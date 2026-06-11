@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
     <title>公告管理 - 校园图书借阅系统</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="/css/common.css">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: 'Microsoft YaHei', Arial, sans-serif; background: #f5f7fa; }
@@ -69,7 +70,7 @@
         <button class="btn btn-primary" onclick="showAddModal()" style="margin-bottom: 20px;"><i class="fas fa-plus"></i> 发布公告</button>
         <div class="table-wrapper">
             <table id="noticeTable">
-                <thead><tr><th>ID</th><th>标题</th><th>优先级</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead>
+                <thead><tr><th>序号</th><th>标题</th><th>优先级</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead>
                 <tbody id="noticeTableBody"></tbody>
             </table>
         </div>
@@ -89,18 +90,40 @@
     </div>
 </div>
 
+<!-- 公告详情弹窗 -->
+<div id="noticeDetailModal" class="modal">
+    <div class="modal-content" style="max-width: 500px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <h3 style="margin:0;"><i class="fas fa-bullhorn"></i> 公告详情</h3>
+            <span onclick="closeNoticeDetailModal()" style="cursor:pointer; font-size:24px;">&times;</span>
+        </div>
+        <div id="noticeDetailContent">
+            <p>加载中...</p>
+        </div>
+        <button class="btn btn-primary" onclick="closeNoticeDetailModal()" style="margin-top:15px;">关闭</button>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+<script src="/js/common.js"></script>
 <script>
     function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); document.querySelector('.sidebar-overlay').style.display = document.getElementById('sidebar').classList.contains('open') ? 'block' : 'none'; }
     function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); document.querySelector('.sidebar-overlay').style.display = 'none'; }
 
     function loadNotices() {
         axios.get('/admin/notices/list').then(res => {
-            const tbody = document.getElementById('noticeTableBody'); tbody.innerHTML = '';
-            res.data.data.forEach(n => {
+            const tbody = document.getElementById('noticeTableBody');
+            tbody.innerHTML = '';
+               const notices = res.data.data;
+
+           if (notices.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 40px; color: #999;"><i class="fas fa-inbox"></i> 暂无公告数据</td></tr>';
+            return;
+            }
+             notices.forEach(n => {
                 const row = tbody.insertRow();
                 row.insertCell(0).innerText = n.id;
-                row.insertCell(1).innerHTML = `<i class="fas fa-file-alt"></i> ${n.title}`;
+                row.insertCell(1).innerHTML = `<a href="javascript:void(0)" onclick="viewNotice(${n.id})" style="color:#667eea;text-decoration:none;"><i class="fas fa-file-alt"></i> ${n.title}</a>`;
                 row.insertCell(2).innerHTML = n.priority === 2 ? '<span class="priority-high"><i class="fas fa-exclamation-circle"></i> 重要</span>' : '<span class="priority-normal"><i class="fas fa-circle"></i> 普通</span>';
                 row.insertCell(3).innerHTML = n.status === 1 ? '<span style="color:#4caf50;"><i class="fas fa-check-circle"></i> 已发布</span>' : '<span style="color:#999;"><i class="fas fa-pause-circle"></i> 草稿</span>';
                 row.insertCell(4).innerText = new Date(n.createTime).toLocaleDateString();
@@ -108,10 +131,45 @@
             });
         });
     }
+     // 查看公告详情
+function viewNotice(id) {
+    axios.get('/admin/notices/list').then(res => {
+        const notice = res.data.data.find(n => n.id === id);
+        if (notice) {
+            const content = `
+                <div style="margin-bottom: 15px;">
+                    <div style="font-weight: bold; font-size: 18px; margin-bottom: 10px; color: #333;">${notice.title}</div>
+                    <div style="color: #666; font-size: 13px; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid #eee;">
+                        <span>优先级：${notice.priority === 2 ? '重要' : '普通'}</span>
+                        <span style="margin-left: 15px;">状态：${notice.status === 1 ? '已发布' : '草稿'}</span>
+                        <span style="margin-left: 15px;">创建时间：${new Date(notice.createTime).toLocaleString()}</span>
+                    </div>
+                    <div style="line-height: 1.6; color: #555;">${notice.content}</div>
+                </div>
+            `;
+            document.getElementById('noticeDetailContent').innerHTML = content;
+            document.getElementById('noticeDetailModal').style.display = 'flex';
+        } else {
+            showWarning('未找到图书信息');
+        }
+    }).catch(err => {
+        showError('获取图书详情失败');
+    });
+}
 
+function closeNoticeDetailModal() {
+    document.getElementById('noticeDetailModal').style.display = 'none';
+}
     function showAddModal() { document.getElementById('modalTitle').innerHTML = '<i class="fas fa-plus-circle"></i> 发布公告'; document.getElementById('noticeId').value = ''; document.getElementById('title').value = ''; document.getElementById('content').value = ''; document.getElementById('priority').value = '1'; document.getElementById('status').value = '1'; document.getElementById('modal').style.display = 'flex'; }
     function editNotice(id) { axios.get('/admin/notices/list').then(res => { const n = res.data.data.find(x => x.id === id); if(n){ document.getElementById('modalTitle').innerHTML = '<i class="fas fa-edit"></i> 编辑公告'; document.getElementById('noticeId').value = n.id; document.getElementById('title').value = n.title; document.getElementById('content').value = n.content; document.getElementById('priority').value = n.priority; document.getElementById('status').value = n.status; document.getElementById('modal').style.display = 'flex'; } }); }
-    function saveNotice() { let notice = { id: document.getElementById('noticeId').value || null, title: document.getElementById('title').value, content: document.getElementById('content').value, priority: parseInt(document.getElementById('priority').value), status: parseInt(document.getElementById('status').value) }; if(!notice.title) return alert('请填写公告标题'); let url = notice.id ? '/admin/notices/update' : '/admin/notices/add'; let method = notice.id ? 'put' : 'post'; axios[method](url, notice).then(() => { closeModal(); loadNotices(); alert(notice.id ? '修改成功' : '发布成功'); }); }
+
+    function saveNotice()  {
+    let notice = { id: document.getElementById('noticeId').value || null, title: document.getElementById('title').value, content: document.getElementById('content').value, priority: parseInt(document.getElementById('priority').value), status: parseInt(document.getElementById('status').value) };
+     if(!notice.title) return showWarning('请填写公告标题');
+    let url = notice.id ? '/admin/notices/update' : '/admin/notices/add'; let method = notice.id ? 'put' : 'post'; axios[method](url, notice).then(() => { closeModal(); loadNotices();
+      showSuccess(notice.id ? '修改成功' : '发布成功'); });
+    }
+
     function deleteNotice(id) { if(confirm('确定删除此公告？')) axios.delete('/admin/notices/delete/' + id).then(() => loadNotices()); }
     function closeModal() { document.getElementById('modal').style.display = 'none'; }
 

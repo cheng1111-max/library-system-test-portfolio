@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
     <title>借阅管理 - 校园图书借阅系统</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="/css/common.css">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: 'Microsoft YaHei', Arial, sans-serif; background: #f5f7fa; }
@@ -30,6 +31,8 @@
         th { background: #f8f9fa; }
         .btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
         .btn-primary { background: #667eea; color: white; }
+        .btn-secondary { background: #6c757d; color: white; }
+        .btn-secondary:hover { background: #5a6268; }
         .btn-warning { background: #ff9800; color: white; }
         .btn-success { background: #4caf50; color: white; }
         .status-badge { padding: 4px 10px; border-radius: 20px; font-size: 12px; }
@@ -52,10 +55,18 @@
 <div class="header"><div style="display: flex; align-items: center;"><button class="menu-toggle" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button><h1><i class="fas fa-exchange-alt"></i> 借阅管理</h1></div><div><a href="/admin/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i> 退出</a></div></div>
 <div class="sidebar-overlay" onclick="closeSidebar()"></div>
 <div class="sidebar" id="sidebar"><ul><li><a href="/admin/index"><i class="fas fa-tachometer-alt"></i> 首页</a></li><li><a href="/admin/books"><i class="fas fa-book"></i> 图书管理</a></li><li><a href="/reader/manage"><i class="fas fa-users"></i> 读者管理</a></li><li><a href="/admin/borrows" class="active"><i class="fas fa-exchange-alt"></i> 借阅管理</a></li><li><a href="/admin/notices"><i class="fas fa-bullhorn"></i> 公告管理</a></li></ul></div>
-<div class="content"><div class="card"><h2><i class="fas fa-list-alt"></i> 借阅记录</h2><div class="search-box"><input type="text" id="keyword" placeholder="搜索读者名或书名..."><button class="btn btn-primary" onclick="searchRecords()"><i class="fas fa-search"></i> 搜索</button><button class="btn btn-primary" onclick="showBorrowModal()"><i class="fas fa-hand-holding"></i> 借书</button><button class="btn btn-warning" onclick="remindOverdue()"><i class="fas fa-bell"></i> 一键逾期提醒</button></div><div class="table-wrapper"><table id="borrowTable"><thead><tr><th>ID</th><th>读者</th><th>书名</th><th>借书日期</th><th>应还日期</th><th>状态</th><th>操作</th></tr></thead><tbody id="borrowTableBody"></tbody></table></div></div></div>
+<div class="content"><div class="card"><h2><i class="fas fa-list-alt"></i> 借阅记录</h2><div class="search-box">
+    <input type="text" id="keyword" placeholder="搜索读者名或书名..." onkeypress="if(event.key === 'Enter') searchRecords()">
+    <button class="btn btn-primary" onclick="searchRecords()"><i class="fas fa-search"></i> 搜索</button>
+    <button class="btn btn-secondary" onclick="clearSearch()"><i class="fas fa-times"></i> 清空</button>
+    <button class="btn btn-primary" onclick="showBorrowModal()"><i class="fas fa-hand-holding"></i> 借书</button>
+    <button class="btn btn-warning" onclick="remindOverdue()"><i class="fas fa-bell"></i> 一键逾期提醒</button>
+</div>
+    <div class="table-wrapper"><table id="borrowTable"><thead><tr><th>序号</th><th>读者</th><th>书名</th><th>借书日期</th><th>应还日期</th><th>状态</th><th>操作</th></tr></thead><tbody id="borrowTableBody"></tbody></table></div></div></div>
 <div id="borrowModal" class="modal"><div class="modal-content"><h3><i class="fas fa-hand-holding-heart"></i> 借书</h3><div class="custom-select"><button type="button" class="custom-select-trigger" id="readerSelectTrigger" onclick="toggleDropdown('reader')">请选择读者</button><div class="custom-select-options" id="readerSelectOptions"></div></div><div class="custom-select"><button type="button" class="custom-select-trigger" id="bookSelectTrigger" onclick="toggleDropdown('book')">请选择图书</button><div class="custom-select-options" id="bookSelectOptions"></div></div><button class="btn btn-primary" onclick="doBorrow()">确认借书</button><button class="btn" onclick="closeBorrowModal()">取消</button></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+<script src="/js/common.js"></script>
 <script>
     function toggleSidebar() {
         document.getElementById('sidebar').classList.toggle('open');
@@ -76,59 +87,79 @@
         return new Date(dueDate) < new Date();
     }
 
-    function loadRecords(keyword) {
-        keyword = keyword || '';
-        var url = '/admin/borrows/list';
-        if (keyword) url += '?keyword=' + encodeURIComponent(keyword);
-        axios.get(url).then(function(res) {
-            if (res.data.code === 200) {
-                var records = res.data.data;
-                var tbody = document.getElementById('borrowTableBody');
-                tbody.innerHTML = '';
-                if (records.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center">暂无借阅记录</td></tr>';
-                    return;
+function loadRecords(keyword) {
+    keyword = keyword || '';
+    var url = '/admin/borrows/list';
+    var params = [];
+    if (keyword) params.push('keyword=' + encodeURIComponent(keyword));
+
+    // 获取 URL 中的 filter 参数
+    var urlParams = new URLSearchParams(window.location.search);
+    var filter = urlParams.get('filter');
+    if (filter) params.push('filter=' + filter);
+
+    if (params.length > 0) url += '?' + params.join('&');
+
+    axios.get(url).then(function(res) {
+        if (res.data.code === 200) {
+            var records = res.data.data;
+            var tbody = document.getElementById('borrowTableBody');
+            tbody.innerHTML = '';
+     if (records.length === 0) {
+    var filterMsg = '';
+    var icon = '<i class="fas fa-inbox"></i> ';
+    if (filter === 'today') filterMsg = icon + '今日暂无借阅记录';
+    else if (filter === 'borrowed') filterMsg = icon + '暂无借出中的图书';
+    else if (filter === 'overdue') filterMsg = icon + '暂无逾期未还的图书';
+    else filterMsg = icon + '暂无借阅记录';
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 40px; color: #999;">' + filterMsg + '</td></tr>';
+    return;
+}
+            for (var i = 0; i < records.length; i++) {
+                var record = records[i];
+                var row = tbody.insertRow();
+                row.insertCell(0).innerText = i + 1;  // 序号
+                row.insertCell(1).innerText = record.readerName;
+                row.insertCell(2).innerText = record.bookName;
+                row.insertCell(3).innerText = formatDate(record.borrowTime);
+
+                var overdue = record.status === '借出中' && isOverdue(record.dueTime);
+                if (overdue) {
+                    row.insertCell(4).innerHTML = '<span style="color:#f44336;">' + formatDate(record.dueTime) + '</span>';
+                } else {
+                    row.insertCell(4).innerText = formatDate(record.dueTime);
                 }
-                for (var i = 0; i < records.length; i++) {
-                    var record = records[i];
-                    var row = tbody.insertRow();
-                    row.insertCell(0).innerText = record.borrowId;
-                    row.insertCell(1).innerText = record.readerName;
-                    row.insertCell(2).innerText = record.bookName;
-                    row.insertCell(3).innerText = formatDate(record.borrowTime);
 
-                    var overdue = record.status === '借出中' && isOverdue(record.dueTime);
-                    if (overdue) {
-                        row.insertCell(4).innerHTML = '<span style="color:#f44336;">' + formatDate(record.dueTime) + '</span>';
-                    } else {
-                        row.insertCell(4).innerText = formatDate(record.dueTime);
-                    }
+                var statusClass = 'status-borrowed';
+                var statusText = record.status;
+                if (record.status === '已归还') {
+                    statusClass = 'status-returned';
+                } else if (overdue) {
+                    statusClass = 'status-overdue';
+                    statusText = '逾期';
+                }
+                row.insertCell(5).innerHTML = '<span class="status-badge ' + statusClass + '">' + statusText + '</span>';
 
-                    var statusClass = 'status-borrowed';
-                    var statusText = record.status;
-                    if (record.status === '已归还') {
-                        statusClass = 'status-returned';
-                    } else if (overdue) {
-                        statusClass = 'status-overdue';
-                        statusText = '逾期';
-                    }
-                    row.insertCell(5).innerHTML = '<span class="status-badge ' + statusClass + '">' + statusText + '</span>';
-
-                    if (record.status === '借出中') {
-                        row.insertCell(6).innerHTML = '<button class="btn btn-warning" onclick="renewBook(' + record.borrowId + ')">续借</button> <button class="btn btn-success" onclick="returnBook(' + record.borrowId + ')">还书</button>';
-                    } else {
-                        row.insertCell(6).innerHTML = '-';
-                    }
+                if (record.status === '借出中') {
+                    row.insertCell(6).innerHTML = '<button class="btn btn-warning" onclick="renewBook(' + record.borrowId + ')">续借</button> <button class="btn btn-success" onclick="returnBook(' + record.borrowId + ')">还书</button>';
+                } else {
+                    row.insertCell(6).innerHTML = '-';
                 }
             }
-        }).catch(function(err) {
-            console.error('加载借阅记录失败:', err);
-        });
-    }
+        }
+    }).catch(function(err) {
+        console.error('加载借阅记录失败:', err);
+    });
+}
 
     function searchRecords() {
         loadRecords(document.getElementById('keyword').value);
     }
+
+function clearSearch() {
+    document.getElementById('keyword').value = '';
+    loadRecords();
+}
 
     function showBorrowModal() {
         var readerTrigger = document.getElementById('readerSelectTrigger');
@@ -224,28 +255,28 @@
         var readerId = document.getElementById('readerSelectTrigger').getAttribute('data-value');
         var bookId = document.getElementById('bookSelectTrigger').getAttribute('data-value');
         if (!readerId || !bookId) {
-            alert('请选择读者和图书');
+           showWarning('请选择读者和图书');
             return;
         }
         axios.post('/admin/borrows/borrow', null, {
             params: { readerId: readerId, bookId: bookId }
         }).then(function(res) {
             if (res.data.code === 200) {
-                alert('借书成功');
+                	showSuccess('借书成功');
                 closeBorrowModal();
                 loadRecords();
             } else {
-                alert(res.data.message);
+                (res.data.message);
             }
         }).catch(function(err) {
-            alert('借书失败');
+            showError('借书失败');
         });
     }
 
     function returnBook(id) {
         if (confirm('确认还书吗？')) {
             axios.put('/admin/borrows/return/' + id).then(function(res) {
-                alert(res.data.message);
+                showSuccess(res.data.message);
                 loadRecords();
             });
         }
@@ -253,7 +284,7 @@
 
     function renewBook(id) {
         axios.put('/admin/borrows/renew/' + id).then(function(res) {
-            alert(res.data.message);
+           showSuccess(res.data.message);
             loadRecords();
         });
     }
@@ -261,12 +292,12 @@
     function remindOverdue() {
         axios.post('/admin/borrows/remind-overdue').then(function(res) {
             if (res.data.code === 200) {
-                alert(res.data.message);
+                showSuccess(res.data.message);
             } else {
-                alert('提醒失败：' + res.data.message);
+               showError('提醒失败：' + res.data.message);
             }
         }).catch(function(err) {
-            alert('提醒失败');
+            showError('提醒失败');
         });
     }
 

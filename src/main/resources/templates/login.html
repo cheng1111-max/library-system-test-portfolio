@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
     <title>校园图书借阅管理系统 - 登录</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="/css/common.css">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: 'Microsoft YaHei', Arial, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; display: flex; justify-content: center; align-items: center; }
@@ -33,6 +34,7 @@
     <form id="loginForm"><div class="input-group"><label>账号</label><input type="text" id="account" name="account" placeholder="请输入管理员账号" required></div><div class="input-group"><label>密码</label><input type="password" id="password" name="password" placeholder="请输入密码" required></div><button type="submit" class="btn-login"><i class="fas fa-sign-in-alt"></i> 登录</button></form>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+<script src="/js/common.js"></script>
 <script>
     const adminTab = document.getElementById('adminTab'), readerTab = document.getElementById('readerTab'), account = document.getElementById('account'), pwd = document.getElementById('password'), errorMsg = document.getElementById('errorMsg');
     let loginType = 'admin';

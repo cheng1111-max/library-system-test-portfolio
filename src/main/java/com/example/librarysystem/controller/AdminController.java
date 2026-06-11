@@ -105,7 +105,11 @@ public class AdminController {
         stats.put("readerCount", readerCount);
 
         // 6. 图书种类数
-        long categoryCount = 0;
+        long categoryCount = allBooks.stream()
+                .map(Book::getCategory)
+                .filter(c -> c != null && !c.trim().isEmpty())
+                .distinct()
+                .count();
         stats.put("categoryCount", categoryCount);
 
         return stats;

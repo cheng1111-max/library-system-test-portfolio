@@ -31,8 +31,10 @@ public class BookController {
     public Result<?> getBooks(@RequestParam(required = false) String keyword) {
         List<Book> allBooks = dataService.getAllBooks();
         if (keyword != null && !keyword.trim().isEmpty()) {
+            String lowerKeyword = keyword.toLowerCase();
             allBooks = allBooks.stream()
-                    .filter(b -> b.getBookName().contains(keyword) || b.getAuthor().contains(keyword))  // ✅ getName() → getBookName()
+                    .filter(b -> (b.getBookName() != null && b.getBookName().toLowerCase().contains(lowerKeyword))
+                            || (b.getAuthor() != null && b.getAuthor().toLowerCase().contains(lowerKeyword)))
                     .collect(Collectors.toList());
         }
         return Result.success(allBooks);

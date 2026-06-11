@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
     <title>图书管理 - 校园图书借阅系统</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="/css/common.css">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: 'Microsoft YaHei', Arial, sans-serif; background: #f5f7fa; }
@@ -47,6 +48,9 @@
         .btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s; }
         .btn-primary { background: #667eea; color: white; }
         .btn-primary:hover { background: #5a6fd6; }
+        .btn-secondary { background: #6c757d; color: white;}
+        .btn-secondary:hover {  background: #5a6268;}
+
         .btn-danger { background: #f44336; color: white; }
         .btn-warning { background: #ff9800; color: white; }
 
@@ -85,14 +89,15 @@
     <div class="card">
         <h2><i class="fas fa-book-open"></i> 图书管理</h2>
         <div class="search-box">
-            <input type="text" id="keyword" placeholder="搜索书名或作者...">
+            <input type="text" id="keyword" placeholder="搜索书名或作者..." onkeypress="if(event.key === 'Enter') searchBooks()">
             <button class="btn btn-primary" onclick="searchBooks()"><i class="fas fa-search"></i> 搜索</button>
+            <button class="btn btn-secondary" onclick="clearSearch()"><i class="fas fa-times"></i> 清空</button>
             <button class="btn btn-primary" onclick="showAddModal()"><i class="fas fa-plus"></i> 新增图书</button>
         </div>
         <div class="table-wrapper">
             <table id="bookTable">
                 <thead>
-                <tr><th>ID</th><th>书名</th><th>作者</th><th>出版社</th><th>分类</th><th>库存</th><th>状态</th><th>操作</th></tr>
+                <tr><th>序号</th><th>书名</th><th>作者</th><th>出版社</th><th>分类</th><th>库存</th><th>状态</th><th>操作</th></tr>
                 </thead>
                 <tbody id="bookTableBody"></tbody>
             </table>
@@ -113,32 +118,117 @@
     </div>
 </div>
 
+<!-- 图书详情弹窗 -->
+<div id="bookDetailModal" class="modal">
+    <div class="modal-content" style="max-width: 500px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <h3 style="margin:0;"><i class="fas fa-book"></i> 图书详情</h3>
+            <span onclick="closeBookDetailModal()" style="cursor:pointer; font-size:24px;">&times;</span>
+        </div>
+        <div id="bookDetailContent">
+            <p>加载中...</p>
+        </div>
+        <button class="btn btn-primary" onclick="closeBookDetailModal()" style="margin-top:15px;">关闭</button>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+<script src="/js/common.js"></script>
 <script>
     function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); document.querySelector('.sidebar-overlay').style.display = document.getElementById('sidebar').classList.contains('open') ? 'block' : 'none'; }
     function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); document.querySelector('.sidebar-overlay').style.display = 'none'; }
 
-    function loadBooks(keyword = '') {
-        let url = '/admin/books/list' + (keyword ? '?keyword=' + encodeURIComponent(keyword) : '');
-        axios.get(url).then(res => {
-            if (res.data.code === 200) {
-                const tbody = document.getElementById('bookTableBody');
-                tbody.innerHTML = '';
-                res.data.data.forEach(book => {
-                    const row = tbody.insertRow();
-                    row.insertCell(0).innerText = book.bookId;  //改为 book.bookId
-                    row.insertCell(1).innerHTML = `<a href="/reader/book/${book.bookId}" style="color:#667eea;text-decoration:none;">${book.bookName}</a>`;
-                    row.insertCell(2).innerText = book.author;
-                    row.insertCell(3).innerText = book.publisher || '-';
-                    row.insertCell(4).innerText = book.categoryId || '-';
-                    row.insertCell(5).innerText = book.availableStock || 0;
-                    row.insertCell(6).innerHTML = `<span class="status-badge ${book.status === '可借' ? 'status-available' : 'status-borrowed'}">${book.status}</span>`;
-                    row.insertCell(7).innerHTML = `<button class="btn btn-warning" onclick="editBook(${book.bookId})"><i class="fas fa-edit"></i> 编辑</button> <button class="btn btn-danger" onclick="deleteBook(${book.bookId})"><i class="fas fa-trash"></i> 删除</button>`;
-                });
-            }
-        });
-    }
+function loadBooks(keyword = '') {
+    let url = '/admin/books/list' + (keyword ? '?keyword=' + encodeURIComponent(keyword) : '');
+    axios.get(url).then(res => {
+        if (res.data.code === 200) {
+            const tbody = document.getElementById('bookTableBody');
+            tbody.innerHTML = '';
+            const books = res.data.data;
 
+            // 添加空数据判断
+            if (books.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 40px; color: #999;"><i class="fas fa-inbox"></i> 暂无图书数据</td></tr>';
+                return;
+            }
+
+            books.forEach(book => {
+                const row = tbody.insertRow();
+                row.insertCell(0).innerText = book.bookId;
+                row.insertCell(1).innerHTML = `<a href="javascript:void(0)" onclick="showBookDetail(${book.bookId})" style="color:#667eea;text-decoration:none;">${book.bookName}</a>`;
+                row.insertCell(2).innerText = book.author;
+                row.insertCell(3).innerText = book.publisher || '-';
+                row.insertCell(4).innerText = book.category || '-';
+                row.insertCell(5).innerText = book.availableStock || 0;
+                row.insertCell(6).innerHTML = `<span class="status-badge ${book.status === '可借' ? 'status-available' : 'status-borrowed'}">${book.status}</span>`;
+                row.insertCell(7).innerHTML = `<button class="btn btn-warning" onclick="editBook(${book.bookId})"><i class="fas fa-edit"></i> 编辑</button> <button class="btn btn-danger" onclick="deleteBook(${book.bookId})"><i class="fas fa-trash"></i> 删除</button>`;
+            });
+        }
+    });
+}
+function clearSearch() {
+    document.getElementById('keyword').value = '';
+    loadBooks();
+}
+    // 分类名称映射
+function getCategoryName(categoryId) {
+    if (categoryId === 1) return '编程';
+    if (categoryId === 2) return '数据库';
+    if (categoryId === 3) return '文学';
+    return '-';
+}
+// 显示图书详情弹窗
+function showBookDetail(bookId) {
+    axios.get('/admin/books/list').then(res => {
+        if (res.data.code === 200) {
+            const book = res.data.data.find(b => b.bookId === bookId);
+            if (book) {
+                const content = `
+                    <div class="info-row" style="display: flex; padding: 8px 0;">
+                        <div style="width: 80px; font-weight: 500;">书名：</div>
+                        <div>${book.bookName}</div>
+                    </div>
+                    <div class="info-row" style="display: flex; padding: 8px 0;">
+                        <div style="width: 80px; font-weight: 500;">作者：</div>
+                        <div>${book.author}</div>
+                    </div>
+                    <div class="info-row" style="display: flex; padding: 8px 0;">
+                        <div style="width: 80px; font-weight: 500;">出版社：</div>
+                        <div>${book.publisher || '-'}</div>
+                    </div>
+                    <div class="info-row" style="display: flex; padding: 8px 0;">
+                        <div style="width: 80px; font-weight: 500;">ISBN：</div>
+                        <div>${book.isbn || '-'}</div>
+                    </div>
+                    <div class="info-row" style="display: flex; padding: 8px 0;">
+                        <div style="width: 80px; font-weight: 500;">分类：</div>
+                        <div>${book.category || '-'}</div>
+                    </div>
+                    <div class="info-row" style="display: flex; padding: 8px 0;">
+                        <div style="width: 80px; font-weight: 500;">库存：</div>
+                        <div>${book.availableStock || 0}</div>
+                    </div>
+                    <div class="info-row" style="display: flex; padding: 8px 0;">
+                        <div style="width: 80px; font-weight: 500;">状态：</div>
+                        <div>${book.status}</div>
+                    </div>
+                `;
+                document.getElementById('bookDetailContent').innerHTML = content;
+                document.getElementById('bookDetailModal').style.display = 'flex';
+            } else {
+                showWarning('未找到图书信息');
+            }
+        }
+    }).catch(err => {
+        console.error('获取图书详情失败:', err);
+       showError('获取图书详情失败');
+    });
+}
+
+// 关闭图书详情弹窗
+function closeBookDetailModal() {
+    document.getElementById('bookDetailModal').style.display = 'none';
+}
     function searchBooks() { loadBooks(document.getElementById('keyword').value); }
 
     function showAddModal() {
@@ -176,13 +266,13 @@
             isbn: document.getElementById('bookIsbn').value,
             availableStock: parseInt(document.getElementById('bookStock').value) || 1
         };
-        if(!book.bookName || !book.author) return alert('请填写书名和作者');
+        if(!book.bookName || !book.author) return showWarning('请填写书名和作者');
         let url = book.bookId ? '/admin/books/update' : '/admin/books/add';
         let method = book.bookId ? 'put' : 'post';
         axios[method](url, book).then(() => {
             closeModal();
             loadBooks();
-            alert(book.bookId ? '修改成功' : '新增成功');
+            showSuccess(book.bookId ? '修改成功' : '新增成功');
         });
     }
 

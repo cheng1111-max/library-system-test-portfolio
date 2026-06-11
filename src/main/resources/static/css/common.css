@@ -1,0 +1,25 @@
+.toast-message {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0, 0, 0, 0.8);
+    color: white;
+    padding: 12px 24px;
+    border-radius: 8px;
+    z-index: 99999;
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+.toast-message.success {
+    background: rgba(76, 175, 80, 0.9);
+}
+
+.toast-message.error {
+    background: rgba(244, 67, 54, 0.9);
+}
+
+.toast-message.warning {
+    background: rgba(255, 152, 0, 0.9);
+}

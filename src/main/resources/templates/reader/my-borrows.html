@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
     <title>我的借阅 - 校园图书借阅系统</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="/css/common.css">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: 'Microsoft YaHei', Arial, sans-serif; background: #f5f7fa; }
@@ -37,6 +38,7 @@
 <div class="sidebar" id="sidebar"><ul><li><a href="/reader/index"><i class="fas fa-home"></i> 首页</a></li><li><a href="/reader/books"><i class="fas fa-search"></i> 图书查询</a></li><li><a href="/reader/my-borrows" class="active"><i class="fas fa-list-alt"></i> 我的借阅</a></li><li><a href="/reader/profile"><i class="fas fa-user"></i> 个人信息</a></li><li><a href="/reader/my-notices"><i class="fas fa-bell"></i> 我的通知</a></li><li><a href="/reader/notices"><i class="fas fa-bullhorn"></i> 系统公告</a></li></ul></div>
 <div class="content"><div class="card"><h2><i class="fas fa-hand-holding-heart"></i> 我的借阅记录</h2><div class="table-wrapper"><table id="borrowTable"><thead><tr><th>书名</th><th>借书日期</th><th>应还日期</th><th>状态</th></tr></thead><tbody id="borrowTableBody"></tbody></table></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+<script src="/js/common.js"></script>
 <script>
     function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); document.querySelector('.sidebar-overlay').style.display = document.getElementById('sidebar').classList.contains('open') ? 'block' : 'none'; }
     function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); document.querySelector('.sidebar-overlay').style.display = 'none'; }
@@ -62,10 +64,10 @@
                 var records = res.data.data;
                 var tbody = document.getElementById('borrowTableBody');
                 tbody.innerHTML = '';
-                if (records.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center"><i class="fas fa-inbox"></i> 暂无借阅记录</td></tr>';
-                    return;
-                }
+              if (records.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 40px; color: #999;"><i class="fas fa-inbox"></i> 暂无借阅记录</td></tr>';
+    return;
+}
                 for (var i = 0; i < records.length; i++) {
                     var r = records[i];
                     var row = tbody.insertRow();
