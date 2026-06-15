@@ -53,6 +53,8 @@
 
         .btn-danger { background: #f44336; color: white; }
         .btn-warning { background: #ff9800; color: white; }
+        .btn-success {background: #4caf50; color: white;}
+        .btn-success:hover {background: #43a047;}
 
         .status-badge { padding: 4px 10px; border-radius: 20px; font-size: 12px; }
         .status-available { background: #e8f5e9; color: #4caf50; }
@@ -71,7 +73,8 @@
         <button class="menu-toggle" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
         <h1><i class="fas fa-book"></i> 图书管理</h1>
     </div>
-    <div><a href="/admin/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i> 退出</a></div>
+    <div><button class="theme-toggle-btn" onclick="toggleDarkMode()"><i class="fas fa-moon"></i></button>
+        <a href="/admin/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i> 退出</a></div>
 </div>
 
 <div class="sidebar-overlay" onclick="closeSidebar()"></div>
@@ -93,6 +96,9 @@
             <button class="btn btn-primary" onclick="searchBooks()"><i class="fas fa-search"></i> 搜索</button>
             <button class="btn btn-secondary" onclick="clearSearch()"><i class="fas fa-times"></i> 清空</button>
             <button class="btn btn-primary" onclick="showAddModal()"><i class="fas fa-plus"></i> 新增图书</button>
+            <a href="/admin/books/export" class="btn btn-success" style="text-decoration: none; margin-left: 10px;">
+                <i class="fas fa-file-excel"></i> 导出 Excel
+            </a>
         </div>
         <div class="table-wrapper">
             <table id="bookTable">

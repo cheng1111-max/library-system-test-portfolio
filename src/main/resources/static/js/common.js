@@ -22,3 +22,32 @@ function showError(msg) {
 function showWarning(msg) {
     showMessage(msg, 'warning');
 }
+
+// ========== 暗色模式切换 ==========
+
+// 切换暗色模式
+function toggleDarkMode() {
+    var html = document.documentElement;
+    var isDark = html.getAttribute('data-theme') === 'dark';
+
+    if (isDark) {
+        html.removeAttribute('data-theme');
+        localStorage.setItem('theme', 'light');
+        showSuccess('🌞 已切换到浅色模式');
+    } else {
+        html.setAttribute('data-theme', 'dark');
+        localStorage.setItem('theme', 'dark');
+        showSuccess('🌙 已切换到深色模式');
+    }
+}
+
+// 加载保存的主题
+function loadTheme() {
+    var savedTheme = localStorage.getItem('theme');
+    if (savedTheme === 'dark') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+    }
+}
+
+// 初始化时加载主题
+loadTheme();

@@ -14,6 +14,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Controller
 @RequestMapping("/admin")
@@ -84,21 +85,21 @@ public class AdminController {
                 .count();
         stats.put("todayBorrowCount", todayBorrowCount);
 
-        // 3. 逾期未还数量（status 为 "借出中" 且超过应还日期）
+        // 3. 逾期未还数量
         long overdueCount = allRecords.stream()
-                .filter(r -> "借出中".equals(r.getStatus())   // ✅ 改为字符串比较
+                .filter(r -> "借出中".equals(r.getStatus())
                         && r.getDueTime() != null
                         && r.getDueTime().before(new Date()))
                 .count();
         stats.put("overdueCount", overdueCount);
 
-        // 4. 当前借出数量（status 为 "借出中"）
+        // 4. 当前借出数量
         long borrowedCount = allRecords.stream()
-                .filter(r -> "借出中".equals(r.getStatus()))   // ✅ 改为字符串比较
+                .filter(r -> "借出中".equals(r.getStatus()))
                 .count();
         stats.put("borrowedCount", borrowedCount);
 
-        // 5. 读者总数（status 为 1 表示启用，这里是 Integer）
+        // 5. 读者总数
         long readerCount = dataService.getAllReaders().stream()
                 .filter(r -> r.getStatus() != null && r.getStatus() == 1)
                 .count();
@@ -112,7 +113,46 @@ public class AdminController {
                 .count();
         stats.put("categoryCount", categoryCount);
 
+        // 7. 借阅排行榜（前5名）
+        List<Map<String, Object>> borrowRanking = getBorrowRanking();
+        stats.put("borrowRanking", borrowRanking);
+
         return stats;
+    }
+
+    // 获取借阅排行榜（前5名）
+    private List<Map<String, Object>> getBorrowRanking() {
+        List<BorrowRecord> allRecords = dataService.getAllBorrowRecords();
+
+        // 统计每本书的借阅次数
+        Map<Integer, Integer> bookBorrowCount = new HashMap<>();
+        for (BorrowRecord record : allRecords) {
+            int bookId = record.getBookId();
+            bookBorrowCount.put(bookId, bookBorrowCount.getOrDefault(bookId, 0) + 1);
+        }
+
+        // 获取所有图书信息
+        List<Book> allBooks = dataService.getAllBooks();
+        Map<Integer, Book> bookMap = allBooks.stream()
+                .collect(Collectors.toMap(Book::getBookId, b -> b, (a, b) -> a));
+
+        // 构建排行榜列表
+        List<Map<String, Object>> ranking = new ArrayList<>();
+        for (Map.Entry<Integer, Integer> entry : bookBorrowCount.entrySet()) {
+            Book book = bookMap.get(entry.getKey());
+            if (book != null) {
+                Map<String, Object> item = new HashMap<>();
+                item.put("bookId", book.getBookId());
+                item.put("bookName", book.getBookName());
+                item.put("author", book.getAuthor());
+                item.put("borrowCount", entry.getValue());
+                ranking.add(item);
+            }
+        }
+
+        // 按借阅次数降序排序，取前5
+        ranking.sort((a, b) -> (int) b.get("borrowCount") - (int) a.get("borrowCount"));
+        return ranking.size() > 5 ? ranking.subList(0, 5) : ranking;
     }
 
     @GetMapping("/stats")

@@ -22,7 +22,8 @@
     </style>
 </head>
 <body>
-<div class="header"><h1><i class="fas fa-bullhorn"></i> 公告详情</h1><div><a href="/reader/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i> 退出</a></div></div>
+<div class="header"><h1><i class="fas fa-bullhorn"></i> 公告详情</h1><div>  <button class="theme-toggle-btn" onclick="toggleDarkMode()"><i class="fas fa-moon"></i></button>
+        <a href="/reader/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i> 退出</a></div></div>
 <div class="container"><div class="card"><h2 class="notice-title"><i class="fas fa-file-alt"></i> <span th:text="${notice.title}">标题</span></h2><div class="notice-meta"><i class="far fa-calendar-alt"></i> 发布时间：<span th:text="${#dates.format(notice.createTime, 'yyyy-MM-dd HH:mm')}">时间</span></div><div class="notice-content" th:text="${notice.content}">内容</div><button class="btn-back" onclick="history.back()"><i class="fas fa-arrow-left"></i> 返回列表</button></div></div>
 </body>
 </html>

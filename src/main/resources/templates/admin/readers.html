@@ -47,10 +47,20 @@
     </style>
 </head>
 <body>
-<div class="header"><div style="display: flex; align-items: center;"><button class="menu-toggle" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button><h1><i class="fas fa-users"></i> 读者管理</h1></div><div><a href="/admin/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i> 退出</a></div></div>
+<div class="header"><div style="display: flex; align-items: center;"><button class="menu-toggle" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button><h1><i class="fas fa-users"></i> 读者管理</h1></div><div><button class="theme-toggle-btn" onclick="toggleDarkMode()"><i class="fas fa-moon"></i></button>
+        <a href="/admin/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i> 退出</a></div></div>
 <div class="sidebar-overlay" onclick="closeSidebar()"></div>
 <div class="sidebar" id="sidebar"><ul><li><a href="/admin/index"><i class="fas fa-tachometer-alt"></i> 首页</a></li><li><a href="/admin/books"><i class="fas fa-book"></i> 图书管理</a></li><li><a href="/reader/manage" class="active"><i class="fas fa-users"></i> 读者管理</a></li><li><a href="/admin/borrows"><i class="fas fa-exchange-alt"></i> 借阅管理</a></li><li><a href="/admin/notices"><i class="fas fa-bullhorn"></i> 公告管理</a></li></ul></div>
-<div class="content"><div class="card"><h2><i class="fas fa-user-plus"></i> 读者管理</h2><div class="search-box"><input type="text" id="keyword" placeholder="搜索账号、姓名或手机号..."><button class="btn btn-primary" onclick="searchReaders()"><i class="fas fa-search"></i> 搜索</button><button class="btn btn-primary" onclick="showAddModal()"><i class="fas fa-plus"></i> 新增读者</button></div><div class="table-wrapper"><table id="readerTable"><thead><tr><th>序号</th><th>账号</th><th>姓名</th><th>手机号</th><th>状态</th><th>注册时间</th><th>操作</th></tr></thead><tbody id="readerTableBody"></tbody></table></div></div></div>
+<div class="content"><div class="card"><h2><i class="fas fa-user-plus"></i> 读者管理</h2>
+    <div class="search-box">
+        <input type="text" id="keyword" placeholder="搜索账号、姓名或手机号...">
+        <button class="btn btn-primary" onclick="searchReaders()"><i class="fas fa-search"></i> 搜索</button>
+        <button class="btn btn-primary" onclick="showAddModal()"><i class="fas fa-plus"></i> 新增读者</button>
+        <a href="/reader/export" class="btn btn-success" style="text-decoration: none; margin-left: 10px;">
+            <i class="fas fa-file-excel"></i> 导出 Excel
+        </a>
+    </div>
+    <div class="table-wrapper"><table id="readerTable"><thead><tr><th>序号</th><th>账号</th><th>姓名</th><th>手机号</th><th>状态</th><th>注册时间</th><th>操作</th></tr></thead><tbody id="readerTableBody"></tbody></table></div></div></div>
 <div id="modal" class="modal"><div class="modal-content"><h3 id="modalTitle">新增读者</h3><input type="hidden" id="readerId"><div class="form-group"><label>账号 *</label><input type="text" id="readerAccount" placeholder="请输入账号"></div><div class="form-group"><label>姓名 *</label><input type="text" id="readerName" placeholder="请输入姓名"></div><div class="form-group"><label>手机号</label><input type="tel" id="phone" placeholder="请输入手机号"></div><div class="form-group"><label>状态</label><select id="status"><option value="1">启用</option><option value="0">禁用</option></select></div><p style="color:#666;font-size:12px;">* 新增读者默认密码为 123456</p><button class="btn btn-primary" onclick="saveReader()">保存</button><button class="btn" onclick="closeModal()">取消</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 <script src="/js/common.js"></script>
@@ -128,7 +138,10 @@ function loadReaders(keyword = '') {
             showSuccess(reader.readerId ? '修改成功' : '新增成功，默认密码123456');
         });
     }
-
+function clearSearch() {
+    document.getElementById('keyword').value = '';
+    loadReaders();
+}
     function deleteReader(id) { if(confirm('确定删除？')) axios.delete('/reader/delete/' + id).then(() => loadReaders()); }
     function resetPassword(id) { if(confirm('重置密码为123456？')) axios.put('/reader/resetPassword/' + id).then(() => showSuccess('密码已重置为123456')); }
     function closeModal() { document.getElementById('modal').style.display = 'none'; }

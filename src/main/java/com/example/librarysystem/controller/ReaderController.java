@@ -7,14 +7,20 @@ import com.example.librarysystem.entity.BorrowRecord;
 import com.example.librarysystem.entity.Reader;
 import com.example.librarysystem.service.ReaderService;
 import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.IOException;           // ✅ 添加
+import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Collectors;
+
+import org.apache.poi.ss.usermodel.*;      // ✅ 添加
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 @Controller
 @RequestMapping("/reader")
@@ -309,5 +315,59 @@ public class ReaderController {
             return Result.fail("图书不存在");
         }
         return Result.success(book);
+    }
+
+    // ========== 导出读者 Excel ==========
+    @GetMapping("/export")
+    public void exportReaders(HttpServletResponse response) throws IOException {
+        // 1. 获取所有读者
+        List<Reader> readers = dataService.getAllReaders();
+
+        // 2. 创建 Excel 工作簿
+        Workbook workbook = new XSSFWorkbook();
+        Sheet sheet = workbook.createSheet("读者列表");
+
+        // 3. 创建表头样式
+        CellStyle headerStyle = workbook.createCellStyle();
+        Font headerFont = workbook.createFont();
+        headerFont.setBold(true);
+        headerStyle.setFont(headerFont);
+        headerStyle.setAlignment(HorizontalAlignment.CENTER);
+        headerStyle.setBorderBottom(BorderStyle.THIN);
+        headerStyle.setBorderTop(BorderStyle.THIN);
+        headerStyle.setBorderLeft(BorderStyle.THIN);
+        headerStyle.setBorderRight(BorderStyle.THIN);
+
+        // 4. 创建表头
+        String[] columns = {"序号", "账号", "姓名", "性别", "学院", "专业", "手机号", "状态", "注册时间"};
+        Row headerRow = sheet.createRow(0);
+        for (int i = 0; i < columns.length; i++) {
+            Cell cell = headerRow.createCell(i);
+            cell.setCellValue(columns[i]);
+            cell.setCellStyle(headerStyle);
+            sheet.setColumnWidth(i, 4000);
+        }
+
+        // 5. 填充数据
+        int rowNum = 1;
+        for (Reader reader : readers) {
+            Row row = sheet.createRow(rowNum++);
+            row.createCell(0).setCellValue(reader.getReaderId());
+            row.createCell(1).setCellValue(reader.getReaderNo() != null ? reader.getReaderNo() : "");
+            row.createCell(2).setCellValue(reader.getReaderName() != null ? reader.getReaderName() : "");
+            row.createCell(3).setCellValue(reader.getGender() != null ? reader.getGender() : "");
+            row.createCell(4).setCellValue(reader.getCollege() != null ? reader.getCollege() : "");
+            row.createCell(5).setCellValue(reader.getMajor() != null ? reader.getMajor() : "");
+            row.createCell(6).setCellValue(reader.getPhone() != null ? reader.getPhone() : "");
+            row.createCell(7).setCellValue(reader.getStatus() == 1 ? "启用" : "禁用");
+            row.createCell(8).setCellValue(reader.getCreateTime() != null ? reader.getCreateTime().toString() : "");
+        }
+
+        // 6. 设置响应头
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setHeader("Content-Disposition", "attachment; filename=readers_" + LocalDate.now() + ".xlsx");
+
+        workbook.write(response.getOutputStream());
+        workbook.close();
     }
 }

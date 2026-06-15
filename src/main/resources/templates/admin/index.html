@@ -53,6 +53,17 @@
         .info-label { color: #666; }
         .info-value { color: #333; font-weight: 500; }
         .info-value a { color: #667eea; text-decoration: none; }
+
+        /* 排行榜样式 */
+        .ranking-item {
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+        .ranking-item:hover {
+            background: #f8f9fa;
+            border-radius: 8px;
+            transform: translateX(5px);
+        }
     </style>
 </head>
 <body>
@@ -63,6 +74,7 @@
     </div>
     <div>
         <span style="margin-right: 15px; font-size: 14px;"><i class="fas fa-user-circle"></i> <span th:text="${admin != null ? admin.adminName : '管理员'}">管理员</span></span>
+        <button class="theme-toggle-btn" onclick="toggleDarkMode()"><i class="fas fa-moon"></i></button>
         <a href="/admin/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i> 退出</a>
     </div>
 </div>
@@ -97,10 +109,10 @@
             <div class="info-row"><span class="info-label"><i class="fas fa-tags"></i> 图书种类</span><span class="info-value" id="categoryCount">0</span></div>
             <div class="info-row"><span class="info-label"><i class="fas fa-check-circle"></i> 可借图书</span><span class="info-value" id="availableBooks">0</span></div>
         </div>
-        <div class="info-card"><h3><i class="fas fa-rocket"></i> 快捷操作</h3>
-            <div class="info-row"><span class="info-label"><i class="fas fa-book"></i> 图书管理</span><span class="info-value"><a href="/admin/books">去管理 <i class="fas fa-arrow-right"></i></a></span></div>
-            <div class="info-row"><span class="info-label"><i class="fas fa-users"></i> 读者管理</span><span class="info-value"><a href="/reader/manage">去管理 <i class="fas fa-arrow-right"></i></a></span></div>
-            <div class="info-row"><span class="info-label"><i class="fas fa-exchange-alt"></i> 借阅管理</span><span class="info-value"><a href="/admin/borrows">去管理 <i class="fas fa-arrow-right"></i></a></span></div>
+        <div class="info-card"><h3><i class="fas fa-trophy"></i> 📊 借阅排行榜</h3>
+            <div id="borrowRankingList">
+                <div style="text-align: center; padding: 20px; color: #999;"><i class="fas fa-spinner fa-pulse"></i> 加载中...</div>
+            </div>
         </div>
     </div>
 </div>
@@ -127,6 +139,30 @@
                 document.getElementById('readerCount').innerText = s.readerCount || 0;
                 document.getElementById('categoryCount').innerText = s.categoryCount || 0;
                 document.getElementById('availableBooks').innerText = (s.totalStock - s.borrowedCount) || 0;
+
+                // 渲染借阅排行榜
+                if (s.borrowRanking && s.borrowRanking.length > 0) {
+                    const rankingList = document.getElementById('borrowRankingList');
+                    let html = '<div style="max-height: 260px; overflow-y: auto;">';
+                    s.borrowRanking.forEach((item, index) => {
+                        const medal = index === 0 ? '🥇' : (index === 1 ? '🥈' : (index === 2 ? '🥉' : `${index + 1}`));
+                        const medalColor = index === 0 ? '#ffd700' : (index === 1 ? '#c0c0c0' : (index === 2 ? '#cd7f32' : '#999'));
+                        html += `
+                            <div class="ranking-item" style="display: flex; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee;">
+                                <div style="width: 35px; font-weight: bold; font-size: 18px; color: ${medalColor};">${medal}</div>
+                                <div style="flex: 1;">
+                                    <div style="font-weight: 500; cursor: pointer; color: #667eea;" onclick="window.location.href='/admin/books'">${item.bookName}</div>
+                                    <div style="font-size: 12px; color: #999;">${item.author}</div>
+                                </div>
+                                <div style="background: #667eea; color: white; padding: 4px 12px; border-radius: 20px; font-size: 12px;">借阅 ${item.borrowCount} 次</div>
+                            </div>
+                        `;
+                    });
+                    html += '</div>';
+                    rankingList.innerHTML = html;
+                } else {
+                    document.getElementById('borrowRankingList').innerHTML = '<div style="text-align: center; padding: 20px; color: #999;"><i class="fas fa-inbox"></i> 暂无借阅数据</div>';
+                }
             }
         });
     }

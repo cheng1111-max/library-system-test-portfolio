@@ -15,7 +15,12 @@ import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
-
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 @Controller
 @RequestMapping("/admin")
 @Slf4j
@@ -218,5 +223,83 @@ public class BorrowController {
     @ResponseBody
     public Result remindOverdueReaders() {
         return borrowService.remindOverdueReaders();
+    }
+
+    // 导出借阅记录 Excel
+    @GetMapping("/borrows/export")
+    public void exportBorrowRecords(HttpServletResponse response) throws IOException {
+        // 1. 获取所有借阅记录
+        List<BorrowRecord> records = dataService.getAllBorrowRecords();
+
+        // 2. 创建 Excel 工作簿
+        Workbook workbook = new XSSFWorkbook();
+        Sheet sheet = workbook.createSheet("借阅记录");
+
+        // 3. 创建表头样式
+        CellStyle headerStyle = workbook.createCellStyle();
+        Font headerFont = workbook.createFont();
+        headerFont.setBold(true);
+        headerStyle.setFont(headerFont);
+        headerStyle.setAlignment(HorizontalAlignment.CENTER);
+        headerStyle.setBorderBottom(BorderStyle.THIN);
+        headerStyle.setBorderTop(BorderStyle.THIN);
+        headerStyle.setBorderLeft(BorderStyle.THIN);
+        headerStyle.setBorderRight(BorderStyle.THIN);
+
+        // 4. 创建表头
+        String[] columns = {"序号", "读者ID", "读者姓名", "图书ID", "书名", "借书日期", "应还日期", "实际还书日期", "状态"};
+        Row headerRow = sheet.createRow(0);
+        for (int i = 0; i < columns.length; i++) {
+            Cell cell = headerRow.createCell(i);
+            cell.setCellValue(columns[i]);
+            cell.setCellStyle(headerStyle);
+            sheet.setColumnWidth(i, 4000);
+        }
+
+        // 5. 填充数据
+        int rowNum = 1;
+        for (BorrowRecord record : records) {
+            Row row = sheet.createRow(rowNum++);
+            row.createCell(0).setCellValue(record.getBorrowId());
+            row.createCell(1).setCellValue(record.getReaderId());
+            row.createCell(2).setCellValue(record.getReaderName() != null ? record.getReaderName() : "");
+            row.createCell(3).setCellValue(record.getBookId());
+            row.createCell(4).setCellValue(record.getBookName() != null ? record.getBookName() : "");
+
+            // 借书日期
+            if (record.getBorrowTime() != null) {
+                row.createCell(5).setCellValue(record.getBorrowTime().toString());
+            } else {
+                row.createCell(5).setCellValue("");
+            }
+
+            // 应还日期
+            if (record.getDueTime() != null) {
+                row.createCell(6).setCellValue(record.getDueTime().toString());
+            } else {
+                row.createCell(6).setCellValue("");
+            }
+
+            // 实际还书日期
+            if (record.getReturnTime() != null) {
+                row.createCell(7).setCellValue(record.getReturnTime().toString());
+            } else {
+                row.createCell(7).setCellValue("");
+            }
+
+            // 状态
+            String statusText = record.getStatus();
+            if ("借出中".equals(statusText) && record.getDueTime() != null && record.getDueTime().before(new Date())) {
+                statusText = "逾期";
+            }
+            row.createCell(8).setCellValue(statusText);
+        }
+
+        // 6. 设置响应头，让浏览器下载
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setHeader("Content-Disposition", "attachment; filename=borrows_" + LocalDate.now() + ".xlsx");
+
+        workbook.write(response.getOutputStream());
+        workbook.close();
     }
 }

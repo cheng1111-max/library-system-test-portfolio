@@ -34,7 +34,8 @@
     </style>
 </head>
 <body>
-<div class="header"><div style="display: flex; align-items: center;"><h1><i class="fas fa-book"></i> 图书详情</h1></div><div><a href="/reader/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i> 退出</a></div></div>
+<div class="header"><div style="display: flex; align-items: center;"><h1><i class="fas fa-book"></i> 图书详情</h1></div><div>  <button class="theme-toggle-btn" onclick="toggleDarkMode()"><i class="fas fa-moon"></i></button>
+        <a href="/reader/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i> 退出</a></div></div>
 <div class="container"><div class="card"><h2 class="book-title"><i class="fas fa-book-open"></i> <span th:text="${book.bookName}">书名</span></h2>
     <div class="info-row"><div class="info-label"><i class="fas fa-user-edit"></i> 作者</div><div class="info-value" th:text="${book.author}">作者</div></div>
     <div class="info-row"><div class="info-label"><i class="fas fa-building"></i> 出版社</div><div class="info-value" th:text="${book.publisher != null ? book.publisher : '-'}">出版社</div></div>
