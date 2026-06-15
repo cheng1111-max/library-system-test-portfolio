@@ -74,6 +74,16 @@
         th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
         th { background: #f8f9fa; font-weight: 600; color: #555; }
 
+        /* 表格行悬停高亮 新增全部表格生效 */
+        table tbody tr:hover {
+            background-color: #f0f2f5;
+            cursor: pointer;
+        }
+        /* 可选：隔行淡色区分，可读性更强 */
+        table tbody tr:nth-child(even) {
+            background-color:#b3d8ff;
+        }
+
         /* 按钮样式 */
         .btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; transition: all 0.3s; display: inline-flex; align-items: center; gap: 6px; }
         .btn-primary { background: #667eea; color: white; }
@@ -148,6 +158,23 @@
     document.querySelectorAll('.sidebar a').forEach(link => {
         link.addEventListener('click', () => { if (window.innerWidth <= 768) closeSidebar(); });
     });
+    // 表格行 鼠标移入/移出 变色
+    window.onload = function(){
+        // 获取所有表格里的行
+        let trList = document.querySelectorAll("tbody tr");
+        // 遍历所有行
+        for(let i = 0; i < trList.length; i++){
+            // 鼠标移入
+            trList[i].onmouseover = function(){
+                this.style.backgroundColor = "#ffe666"; // 高亮色
+                this.style.cursor = "pointer";
+            }
+            // 鼠标移出，恢复原色
+            trList[i].onmouseout = function(){
+                this.style.backgroundColor = "";
+            }
+        }
+    }
 </script>
 </body>
 </html>
