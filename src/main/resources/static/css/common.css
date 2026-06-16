@@ -75,15 +75,22 @@
     --pagination-active-bg: #818cf8;
     --pagination-active-text: #17191f;
 }
+/* ========== 表头文字颜色修复 ========== */
+:root th {
+    color: #1f2937 !important;
+}
 
+[data-theme="dark"] th {
+    color: #ffffff !important;
+}
 /* ========== 全局强制 ========== */
 * {
     transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
-/* 表头样式强制覆盖 */
+/* ========== 表格表头 ========== */
 th {
-    background: var(--bg-table-header) !important;
-    color: #ffffff !important;
+    background: var(--bg-table-header);
+    color: var(--text-primary) !important;  /* 浅色模式下黑色，深色模式下白色 */
     font-weight: 600;
     padding: 12px 16px;
     border-bottom: 2px solid var(--border-light);
@@ -332,22 +339,49 @@ td:nth-child(6) {
     border: 1px solid var(--border-light);
 }
 
-/* ========== Toast 提示 ========== */
+/* ========== Toast 提示框修复 ========== */
 .toast-message {
-    background: var(--toast-bg);
-    color: var(--toast-text);
+    position: fixed !important;
+    top: 20px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    background: rgba(0, 0, 0, 0.8);
+    color: #ffffff;
     padding: 12px 24px;
     border-radius: 8px;
+    z-index: 99999;
     font-size: 14px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
 }
-.toast-message.success { background: #10b981; color: #ffffff; }
-.toast-message.error { background: #ef4444; color: #ffffff; }
-.toast-message.warning { background: #f59e0b; color: #ffffff; }
-[data-theme="dark"] .toast-message.success { background: #34d399; color: #17191f; }
-[data-theme="dark"] .toast-message.error { background: #f87171; color: #17191f; }
-[data-theme="dark"] .toast-message.warning { background: #fbbf24; color: #17191f; }
 
+.toast-message.success {
+    background: rgba(76, 175, 80, 0.9);
+}
+
+.toast-message.error {
+    background: rgba(244, 67, 54, 0.9);
+}
+
+.toast-message.warning {
+    background: rgba(255, 152, 0, 0.9);
+}
+
+[data-theme="dark"] .toast-message.success {
+    background: #34d399;
+    color: #17191f;
+}
+
+[data-theme="dark"] .toast-message.error {
+    background: #f87171;
+    color: #17191f;
+}
+
+[data-theme="dark"] .toast-message.warning {
+    background: #fbbf24;
+    color: #17191f;
+}
 /* ========== 滚动条 ========== */
 ::-webkit-scrollbar {
     width: 8px;
@@ -681,3 +715,118 @@ td:nth-child(6) {
     background: #34d399 !important;
     color: #17191f !important;
 }
+
+/* ========== 分页输入框深色适配 ========== */
+[data-theme="dark"] .pagination input {
+    background: #22242b !important;
+    color: #ffffff !important;
+    border-color: #2d313e !important;
+}
+
+[data-theme="dark"] .pagination input:focus {
+    border-color: #818cf8 !important;
+}
+
+/* ========== 表格表头统一修复 ========== */
+th {
+    background: var(--bg-table-header) !important;
+    color: var(--text-primary) !important;
+    font-weight: 600;
+    padding: 12px 16px;
+    border-bottom: 2px solid var(--border-light);
+}
+
+[data-theme="dark"] th {
+    background: #272a33 !important;
+    color: #ffffff !important;
+}
+
+/* ========== 库存数字颜色 ========== */
+td:nth-child(6) {
+    color: var(--text-primary);
+    font-weight: 500;
+}
+/* ========== 借阅管理按钮优化 ========== */
+
+/* 所有功能按钮的图标变亮 */
+.btn i {
+    color: #ffffff !important;
+    opacity: 1 !important;
+}
+
+/* 搜索按钮：放大镜图标白色 */
+.btn-primary .fa-search {
+    color: #ffffff !important;
+}
+
+/* 一键逾期提醒：橙色优化 */
+.btn-warning.remind-btn,
+.btn-warning[onclick="remindOverdue()"] {
+    background: #d97706 !important;
+    border-color: #d97706 !important;
+    color: #ffffff !important;
+}
+
+.btn-warning.remind-btn:hover,
+.btn-warning[onclick="remindOverdue()"]:hover {
+    background: #b45309 !important;
+    border-color: #b45309 !important;
+}
+
+/* 导出按钮：绿色优化 */
+.btn-success.export-btn,
+.btn-success[href*="/export"] {
+    background: #059669 !important;
+    border-color: #059669 !important;
+    color: #ffffff !important;
+}
+
+.btn-success.export-btn:hover,
+.btn-success[href*="/export"]:hover {
+    background: #047857 !important;
+    border-color: #047857 !important;
+}
+
+/* 清空按钮图标 */
+.btn-secondary i {
+    color: #e5e7eb !important;
+}
+
+/* ========== 修复底部留白 ========== */
+html, body {
+    background: var(--bg-page) !important;
+    min-height: 100vh;
+    margin: 0;
+    padding: 0;
+}
+
+[data-theme="dark"] html,
+[data-theme="dark"] body,
+[data-theme="dark"] .content {
+    background: #17191f !important;
+}
+
+.content {
+    background: var(--bg-page) !important;
+    min-height: 100vh;
+    padding: 20px;
+    box-sizing: border-box;
+}
+
+/* ========== 深色模式：系统公告标题 ========== */
+[data-theme="dark"] .notice-title,
+[data-theme="dark"] .notice-item .title,
+[data-theme="dark"] .notice-list .notice-title,
+[data-theme="dark"] .notice-card .title,
+[data-theme="dark"] .system-notice .notice-title,
+[data-theme="dark"] .system-notice .title {
+    color: #ffffff !important;
+}
+
+[data-theme="dark"] .notice-time,
+[data-theme="dark"] .notice-item .time,
+[data-theme="dark"] .notice-list .notice-time {
+    color: #d1d5db !important;
+} color: #818cf8 !important;
+}
+

@@ -8,8 +8,24 @@
     <link rel="stylesheet" href="/css/common.css">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: 'Microsoft YaHei', Arial, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; display: flex; justify-content: center; align-items: center; transition: all 0.3s ease; }
+body {
+    font-family: 'Microsoft YaHei', Arial, sans-serif;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    transition: all 0.3s ease;
+    margin: 0;
+    padding: 0;
+}
+
+[data-theme="dark"] body {
+    background: linear-gradient(135deg, #1e1e2e, #181825) !important;
+}
+
         .login-container { background: white; border-radius: 20px; box-shadow: 0 20px 40px rgba(0,0,0,0.2); width: 400px; padding: 40px; margin: 20px; position: relative; transition: all 0.3s ease; }
+
         /* 右上角主题切换按钮 */
         .theme-btn-top {
             position: absolute;
