@@ -70,4 +70,32 @@
         delete from borrow_record where borrow_id=#{borrowId}
     </delete>
 
+    <select id="selectPage" parameterType="java.util.Map" resultMap="BorrowRecordMap">
+        SELECT
+        br.*,
+        r.reader_name AS readerName,
+        b.book_name AS bookName
+        FROM borrow_record br
+        LEFT JOIN reader r ON br.reader_id = r.reader_id
+        LEFT JOIN book b ON br.book_id = b.book_id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                and (r.reader_name like concat('%', #{keyword}, '%') or b.book_name like concat('%', #{keyword}, '%'))
+            </if>
+        </where>
+        ORDER BY br.borrow_time DESC
+        limit #{offset}, #{size}
+    </select>
+
+    <select id="count" parameterType="java.lang.String" resultType="java.lang.Integer">
+        SELECT count(*) FROM borrow_record br
+        LEFT JOIN reader r ON br.reader_id = r.reader_id
+        LEFT JOIN book b ON br.book_id = b.book_id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                and (r.reader_name like concat('%', #{keyword}, '%') or b.book_name like concat('%', #{keyword}, '%'))
+            </if>
+        </where>
+    </select>
+
 </mapper>

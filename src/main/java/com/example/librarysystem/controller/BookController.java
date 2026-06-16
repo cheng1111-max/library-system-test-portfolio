@@ -7,10 +7,15 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -44,6 +49,16 @@ public class BookController {
                     .collect(Collectors.toList());
         }
         return Result.success(allBooks);
+    }
+
+    // 获取图书列表（分页）
+    @GetMapping("/books/page")
+    @ResponseBody
+    public Result<?> getBooksPage(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return dataService.getBookService().page(keyword, pageNum, pageSize);
     }
 
     // 新增图书
@@ -114,8 +129,8 @@ public class BookController {
         // 5. 填充数据
         int rowNum = 1;
         for (Book book : books) {
-            Row row = sheet.createRow(rowNum++);
-            row.createCell(0).setCellValue(book.getBookId());
+            Row row = sheet.createRow(rowNum);
+            row.createCell(0).setCellValue(rowNum);
             row.createCell(1).setCellValue(book.getBookName() != null ? book.getBookName() : "");
             row.createCell(2).setCellValue(book.getAuthor() != null ? book.getAuthor() : "");
             row.createCell(3).setCellValue(book.getPublisher() != null ? book.getPublisher() : "");
@@ -123,6 +138,7 @@ public class BookController {
             row.createCell(5).setCellValue(book.getAvailableStock() != null ? book.getAvailableStock() : 0);
             row.createCell(6).setCellValue(book.getStatus());
             row.createCell(7).setCellValue(book.getIsbn() != null ? book.getIsbn() : "");
+            rowNum++;
         }
 
         // 6. 设置响应头，让浏览器下载
@@ -131,5 +147,198 @@ public class BookController {
 
         workbook.write(response.getOutputStream());
         workbook.close();
+    }
+
+    // 导入图书 Excel
+    @PostMapping("/books/import")
+    @ResponseBody
+    public Result<?> importBooks(@RequestParam("file") MultipartFile file) throws IOException {
+        if (file.isEmpty()) {
+            return Result.fail("请选择要导入的文件");
+        }
+
+        String filename = file.getOriginalFilename();
+        if (filename == null || (!filename.endsWith(".xlsx") && !filename.endsWith(".xls"))) {
+            return Result.fail("请上传 Excel 文件 (.xlsx 或 .xls)");
+        }
+
+        try (Workbook workbook = WorkbookFactory.create(file.getInputStream())) {
+            Sheet sheet = workbook.getSheetAt(0);
+            List<Book> books = new ArrayList<>();
+
+            // 从第1行开始跳过表头
+            for (int i = 1; i <= sheet.getLastRowNum(); i++) {
+                Row row = sheet.getRow(i);
+                if (row == null) continue;
+
+                // 获取第0列的值判断格式
+                Cell firstCell = row.getCell(0);
+                String firstValue = getCellStringValue(firstCell);
+                
+                // 判断格式：如果第0列是纯数字且第1列有值，说明是导出格式(有序号列)
+                boolean isExportFormat = firstValue != null && firstValue.matches("\\d+") && row.getCell(1) != null;
+                
+                int nameCol = isExportFormat ? 1 : 0;
+                Cell nameCell = row.getCell(nameCol);
+                String bookName = getCellStringValue(nameCell);
+                
+                if (bookName == null || bookName.trim().isEmpty()) {
+                    continue;
+                }
+
+                Book book = new Book();
+                book.setBookName(bookName.trim());
+                
+                if (isExportFormat) {
+                    // 导出格式: 序号(0) | 书名(1) | 作者(2) | 出版社(3) | 分类(4) | 库存(5) | 状态(6) | ISBN(7)
+                    book.setAuthor(getCellStringValue(row.getCell(2)));
+                    book.setPublisher(getCellStringValue(row.getCell(3)));
+                    book.setCategory(getCellStringValue(row.getCell(4)));
+                    book.setTotalStock(getStockValue(row.getCell(5)));
+                    book.setAvailableStock(book.getTotalStock());
+                    book.setIsbn(getIsbnValue(row.getCell(7)));
+                } else {
+                    // 导入格式: 书名(0) | 作者(1) | 出版社(2) | 分类(3) | 位置(4) | ISBN(5) | 简介(6) | 库存(7) | 日期(8)
+                    book.setAuthor(getCellStringValue(row.getCell(1)));
+                    book.setPublisher(getCellStringValue(row.getCell(2)));
+                    book.setCategory(getCellStringValue(row.getCell(3)));
+                    book.setLocation(getCellStringValue(row.getCell(4)));
+                    book.setIsbn(getIsbnValue(row.getCell(5)));
+                    book.setBookIntro(getCellStringValue(row.getCell(6)));
+                    book.setTotalStock(getStockValue(row.getCell(7)));
+                    book.setAvailableStock(book.getTotalStock());
+                    
+                    Cell dateCell = row.getCell(8);
+                    if (dateCell != null) {
+                        try {
+                            book.setPublishDate(new SimpleDateFormat("yyyy-MM-dd").parse(getCellStringValue(dateCell)));
+                        } catch (Exception e) {
+                            // 忽略日期解析错误
+                        }
+                    }
+                }
+
+                books.add(book);
+            }
+
+            if (books.isEmpty()) {
+                return Result.fail("文件中没有可导入的图书数据");
+            }
+
+            log.info("开始导入图书，共 {} 条数据", books.size());
+            
+            int count = 0;
+            List<Book> batch = new ArrayList<>();
+            int batchSize = 100;
+
+            for (Book book : books) {
+                batch.add(book);
+                if (batch.size() >= batchSize) {
+                    try {
+                        dataService.getBookService().batchAdd(batch);
+                        count += batch.size();
+                    } catch (Exception e) {
+                        log.error("批量插入失败，批次大小: {}", batch.size(), e);
+                        // 降级为逐条插入
+                        for (Book b : batch) {
+                            try {
+                                dataService.getBookService().add(b);
+                                count++;
+                            } catch (Exception ex) {
+                                log.warn("单条插入失败，书名: {}, ISBN: {}", b.getBookName(), b.getIsbn(), ex);
+                            }
+                        }
+                    }
+                    batch.clear();
+                }
+            }
+            if (!batch.isEmpty()) {
+                try {
+                    dataService.getBookService().batchAdd(batch);
+                    count += batch.size();
+                } catch (Exception e) {
+                    log.error("批量插入失败，批次大小: {}", batch.size(), e);
+                    for (Book b : batch) {
+                        try {
+                            dataService.getBookService().add(b);
+                            count++;
+                        } catch (Exception ex) {
+                            log.warn("单条插入失败，书名: {}, ISBN: {}", b.getBookName(), b.getIsbn(), ex);
+                        }
+                    }
+                }
+            }
+
+            log.info("批量导入图书完成，成功 {} 条", count);
+            return Result.success("成功导入 " + count + " 本图书");
+        } catch (Exception e) {
+            log.error("导入图书失败", e);
+            return Result.fail("导入失败：" + e.getMessage());
+        }
+    }
+
+    private int getStockValue(Cell cell) {
+        if (cell == null) return 1;
+        try {
+            return (int) cell.getNumericCellValue();
+        } catch (Exception e) {
+            try {
+                String str = getCellStringValue(cell);
+                return str.isEmpty() ? 1 : Integer.parseInt(str.trim());
+            } catch (Exception ex) {
+                return 1;
+            }
+        }
+    }
+
+    private String getIsbnValue(Cell cell) {
+        if (cell == null) return "";
+        try {
+            if (cell.getCellType() == CellType.NUMERIC) {
+                double num = cell.getNumericCellValue();
+                if (num == Math.floor(num)) {
+                    return String.valueOf((long) num);
+                }
+                return String.valueOf(num);
+            }
+            return getCellStringValue(cell);
+        } catch (Exception e) {
+            return getCellStringValue(cell);
+        }
+    }
+
+    private String getCellStringValue(Cell cell) {
+        if (cell == null) return "";
+        try {
+            switch (cell.getCellType()) {
+                case STRING:
+                    return cell.getStringCellValue().trim();
+                case NUMERIC:
+                    if (DateUtil.isCellDateFormatted(cell)) {
+                        return new SimpleDateFormat("yyyy-MM-dd").format(cell.getDateCellValue());
+                    }
+                    double num = cell.getNumericCellValue();
+                    if (num == Math.floor(num) && num >= 0) {
+                        return String.valueOf((long) num);
+                    }
+                    return String.valueOf(num);
+                case BOOLEAN:
+                    return String.valueOf(cell.getBooleanCellValue());
+                case FORMULA:
+                    try {
+                        return cell.getStringCellValue();
+                    } catch (Exception e) {
+                        try {
+                            return String.valueOf(cell.getNumericCellValue());
+                        } catch (Exception ex) {
+                            return "";
+                        }
+                    }
+                default:
+                    return "";
+            }
+        } catch (Exception e) {
+            return "";
+        }
     }
 }

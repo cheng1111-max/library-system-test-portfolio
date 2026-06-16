@@ -13,6 +13,7 @@ public interface BorrowRecordMapper {
     int deleteById(Integer borrowId);
     BorrowRecord selectById(Integer borrowId);
 
-    // 添加这个方法：根据读者ID查询借阅记录
     List<BorrowRecord> selectByReaderId(@Param("readerId") Integer readerId);
+    List<BorrowRecord> selectPage(@Param("keyword") String keyword, @Param("offset") int offset, @Param("size") int size);
+    int count(@Param("keyword") String keyword);
 }

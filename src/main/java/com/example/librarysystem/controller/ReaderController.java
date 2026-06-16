@@ -13,9 +13,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;           // ✅ 添加
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -115,10 +117,19 @@ public class ReaderController {
             result = result.stream()
                     .filter(r -> (r.getReaderNo() != null && r.getReaderNo().toLowerCase().contains(lowerKeyword))
                             || (r.getReaderName() != null && r.getReaderName().toLowerCase().contains(lowerKeyword))
-                            || (r.getPhone() != null && r.getPhone().contains(keyword)))  // 手机号不需要转小写
+                            || (r.getPhone() != null && r.getPhone().contains(keyword)))
                     .collect(Collectors.toList());
         }
         return Result.success(result);
+    }
+
+    @GetMapping("/page")
+    @ResponseBody
+    public Result getReaderPage(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return readerService.page(keyword, pageNum, pageSize);
     }
 
     @PostMapping("/add")
@@ -185,15 +196,10 @@ public class ReaderController {
 
     @GetMapping("/books/list")
     @ResponseBody
-    public Result getBookListForReader(@RequestParam(required = false) String keyword) {
-        List<Book> allBooks = dataService.getAllBooks();
-        if (keyword != null && !keyword.trim().isEmpty()) {
-            allBooks = allBooks.stream()
-                    .filter(b -> (b.getBookName() != null && b.getBookName().contains(keyword))
-                            || (b.getAuthor() != null && b.getAuthor().contains(keyword)))
-                    .collect(Collectors.toList());
-        }
-        return Result.success(allBooks);
+    public Result getBookListForReader(@RequestParam(required = false) String keyword,
+                                       @RequestParam(defaultValue = "1") int pageNum,
+                                       @RequestParam(defaultValue = "10") int pageSize) {
+        return dataService.getBookService().page(keyword, pageNum, pageSize);
     }
 
     @GetMapping("/my-borrows")
@@ -351,8 +357,8 @@ public class ReaderController {
         // 5. 填充数据
         int rowNum = 1;
         for (Reader reader : readers) {
-            Row row = sheet.createRow(rowNum++);
-            row.createCell(0).setCellValue(reader.getReaderId());
+            Row row = sheet.createRow(rowNum);
+            row.createCell(0).setCellValue(rowNum);
             row.createCell(1).setCellValue(reader.getReaderNo() != null ? reader.getReaderNo() : "");
             row.createCell(2).setCellValue(reader.getReaderName() != null ? reader.getReaderName() : "");
             row.createCell(3).setCellValue(reader.getGender() != null ? reader.getGender() : "");
@@ -361,6 +367,7 @@ public class ReaderController {
             row.createCell(6).setCellValue(reader.getPhone() != null ? reader.getPhone() : "");
             row.createCell(7).setCellValue(reader.getStatus() == 1 ? "启用" : "禁用");
             row.createCell(8).setCellValue(reader.getCreateTime() != null ? reader.getCreateTime().toString() : "");
+            rowNum++;
         }
 
         // 6. 设置响应头
@@ -369,5 +376,142 @@ public class ReaderController {
 
         workbook.write(response.getOutputStream());
         workbook.close();
+    }
+
+    // 导入读者 Excel
+    @PostMapping("/import")
+    @ResponseBody
+    public Result<?> importReaders(@RequestParam("file") MultipartFile file) throws IOException {
+        if (file.isEmpty()) {
+            return Result.fail("请选择要导入的文件");
+        }
+
+        String filename = file.getOriginalFilename();
+        if (filename == null || (!filename.endsWith(".xlsx") && !filename.endsWith(".xls"))) {
+            return Result.fail("请上传 Excel 文件 (.xlsx 或 .xls)");
+        }
+
+        try (Workbook workbook = new XSSFWorkbook(file.getInputStream())) {
+            Sheet sheet = workbook.getSheetAt(0);
+            List<Reader> readers = new ArrayList<>();
+            List<Reader> allExisting = dataService.getAllReaders();
+
+            // ===== 格式检测：第0列若是纯数字序号 且 第1列是账号格式，判定为【导出格式】 =====
+            boolean isExportFormat = false;
+            for (int i = 1; i <= Math.min(3, sheet.getLastRowNum()); i++) {
+                Row row = sheet.getRow(i);
+                if (row == null) continue;
+                String firstCol = getCellStringValue(row.getCell(0));
+                String secondCol = getCellStringValue(row.getCell(1));
+                if (firstCol != null && firstCol.matches("\\d+")
+                        && secondCol != null && !secondCol.trim().isEmpty()) {
+                    isExportFormat = true; // 导出格式：0=序号,1=账号,...
+                    break;
+                }
+            }
+            log.info("读者导入格式判定：{}", isExportFormat ? "导出格式(有序号列)" : "普通导入格式");
+
+            // 从第1行开始跳过表头
+            for (int i = 1; i <= sheet.getLastRowNum(); i++) {
+                Row row = sheet.getRow(i);
+                if (row == null) continue;
+
+                int offset = isExportFormat ? 1 : 0; // 导出格式整体向右偏移1列
+
+                // 获取账号（必填）
+                String readerNo = getCellStringValue(row.getCell(offset));
+                if (readerNo == null || readerNo.trim().isEmpty()) {
+                    continue;
+                }
+
+                // 检查账号是否已存在
+                boolean exists = allExisting.stream()
+                        .anyMatch(r -> readerNo.trim().equals(r.getReaderNo()));
+                if (exists) {
+                    continue;
+                }
+
+                Reader reader = new Reader();
+                reader.setReaderNo(readerNo.trim());
+                reader.setReaderName(getCellStringValue(row.getCell(offset + 1)));  // 姓名
+                reader.setGender(getCellStringValue(row.getCell(offset + 2)));      // 性别
+                reader.setCollege(getCellStringValue(row.getCell(offset + 3)));     // 学院
+                reader.setMajor(getCellStringValue(row.getCell(offset + 4)));       // 专业
+
+                // 手机号（导出格式在 offset+5，否则在后面的列）
+                String phone = getCellStringValue(row.getCell(offset + 5));
+                if (phone == null || phone.isEmpty()) {
+                    phone = getCellStringValue(row.getCell(offset + 6));
+                }
+                reader.setPhone(phone);
+
+                // 状态列："启用/禁用"转为 1/0
+                String statusStr = getCellStringValue(row.getCell(offset + 6));
+                if (statusStr == null || statusStr.isEmpty()) {
+                    statusStr = getCellStringValue(row.getCell(offset + 7));
+                }
+                if (statusStr != null && statusStr.contains("禁用")) {
+                    reader.setStatus(0);
+                } else {
+                    reader.setStatus(1); // 默认启用
+                }
+
+                reader.setPassword("123456");
+                reader.setCreateTime(new java.util.Date());
+                readers.add(reader);
+            }
+
+            if (readers.isEmpty()) {
+                return Result.fail("文件中没有可导入的读者数据（或全部账号已存在）");
+            }
+
+            // 批量插入
+            int count = 0;
+            List<Reader> batch = new ArrayList<>();
+            int batchSize = 500;
+
+            for (Reader reader : readers) {
+                batch.add(reader);
+                if (batch.size() >= batchSize) {
+                    readerService.batchAdd(batch);
+                    count += batch.size();
+                    batch.clear();
+                }
+            }
+            if (!batch.isEmpty()) {
+                readerService.batchAdd(batch);
+                count += batch.size();
+            }
+
+            log.info("批量导入读者：共 {} 条", count);
+            return Result.success("成功导入 " + count + " 位读者");
+        } catch (Exception e) {
+            log.error("导入读者失败", e);
+            return Result.fail("导入失败：" + e.getMessage());
+        }
+    }
+
+    // 获取单元格字符串值
+    private String getCellStringValue(Cell cell) {
+        if (cell == null) return "";
+        switch (cell.getCellType()) {
+            case STRING:
+                return cell.getStringCellValue().trim();
+            case NUMERIC:
+                if (DateUtil.isCellDateFormatted(cell)) {
+                    return new java.text.SimpleDateFormat("yyyy-MM-dd").format(cell.getDateCellValue());
+                }
+                return String.valueOf((long) cell.getNumericCellValue());
+            case BOOLEAN:
+                return String.valueOf(cell.getBooleanCellValue());
+            case FORMULA:
+                try {
+                    return String.valueOf((long) cell.getNumericCellValue());
+                } catch (Exception e) {
+                    return cell.getStringCellValue();
+                }
+            default:
+                return "";
+        }
     }
 }

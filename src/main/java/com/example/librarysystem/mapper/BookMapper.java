@@ -2,6 +2,7 @@ package com.example.librarysystem.mapper;
 
 import com.example.librarysystem.entity.Book;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 import java.util.List;
 
 @Mapper
@@ -11,4 +12,7 @@ public interface BookMapper {
     int update(Book book);
     int deleteById(Integer bookId);
     Book selectById(Integer bookId);
+    int batchInsert(List<Book> books);
+    List<Book> selectPage(@Param("keyword") String keyword, @Param("offset") int offset, @Param("size") int size);
+    int count(@Param("keyword") String keyword);
 }

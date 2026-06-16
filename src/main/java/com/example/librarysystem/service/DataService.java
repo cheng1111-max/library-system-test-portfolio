@@ -66,6 +66,10 @@ public class DataService {
         bookService.delete(id.intValue());
     }
 
+    public BookService getBookService() {
+        return bookService;
+    }
+
     // ========== 读者相关 ==========
     public List<Reader> getAllReaders() {
         Result<List<Reader>> result = readerService.list();

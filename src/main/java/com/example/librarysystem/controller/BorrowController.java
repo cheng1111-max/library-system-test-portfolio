@@ -1,5 +1,6 @@
 package com.example.librarysystem.controller;
 
+import com.example.librarysystem.service.BorrowRecordService;
 import com.example.librarysystem.service.BorrowService;
 import com.example.librarysystem.service.DataService;
 import com.example.librarysystem.utils.Result;
@@ -31,6 +32,9 @@ public class BorrowController {
 
     @Autowired
     private BorrowService borrowService;
+
+    @Autowired
+    private BorrowRecordService borrowRecordService;
 
     @GetMapping("/borrows")
     public String borrowsPage() {
@@ -77,6 +81,15 @@ public class BorrowController {
         }
 
         return Result.success(result);
+    }
+
+    @GetMapping("/borrows/page")
+    @ResponseBody
+    public Result getBorrowPage(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return borrowRecordService.page(keyword, pageNum, pageSize);
     }
 
     @GetMapping("/borrows/available-books")
@@ -259,8 +272,8 @@ public class BorrowController {
         // 5. 填充数据
         int rowNum = 1;
         for (BorrowRecord record : records) {
-            Row row = sheet.createRow(rowNum++);
-            row.createCell(0).setCellValue(record.getBorrowId());
+            Row row = sheet.createRow(rowNum);
+            row.createCell(0).setCellValue(rowNum);
             row.createCell(1).setCellValue(record.getReaderId());
             row.createCell(2).setCellValue(record.getReaderName() != null ? record.getReaderName() : "");
             row.createCell(3).setCellValue(record.getBookId());
@@ -293,6 +306,7 @@ public class BorrowController {
                 statusText = "逾期";
             }
             row.createCell(8).setCellValue(statusText);
+            rowNum++;
         }
 
         // 6. 设置响应头，让浏览器下载

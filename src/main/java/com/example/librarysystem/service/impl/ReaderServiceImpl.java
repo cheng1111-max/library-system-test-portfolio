@@ -3,6 +3,7 @@ package com.example.librarysystem.service.impl;
 import com.example.librarysystem.entity.Reader;
 import com.example.librarysystem.mapper.ReaderMapper;
 import com.example.librarysystem.service.ReaderService;
+import com.example.librarysystem.utils.PageResult;
 import com.example.librarysystem.utils.Result;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -65,5 +66,23 @@ public class ReaderServiceImpl implements ReaderService {
     public Result delete(Integer id) {
         readerMapper.deleteById(id);
         return Result.success("删除成功");
+    }
+
+    @Override
+    public Result batchAdd(List<Reader> readers) {
+        if (readers == null || readers.isEmpty()) {
+            return Result.fail("导入数据不能为空");
+        }
+        int count = readerMapper.batchInsert(readers);
+        return Result.success("成功导入 " + count + " 位读者");
+    }
+
+    @Override
+    public Result page(String keyword, int pageNum, int pageSize) {
+        int offset = (pageNum - 1) * pageSize;
+        List<Reader> list = readerMapper.selectPage(keyword, offset, pageSize);
+        int total = readerMapper.count(keyword);
+        PageResult<Reader> pageResult = PageResult.of(list, pageNum, pageSize, total);
+        return Result.success(pageResult);
     }
 }

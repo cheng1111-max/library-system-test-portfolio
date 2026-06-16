@@ -65,6 +65,13 @@
         .modal-content input, .modal-content select { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 8px; }
         .form-group { margin-bottom: 15px; }
         .form-group label { display: block; margin-bottom: 5px; font-weight: 500; }
+
+        .pagination { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 20px; }
+        .pagination button { padding: 8px 16px; border: 1px solid #ddd; border-radius: 6px; background: white; cursor: pointer; transition: all 0.3s; }
+        .pagination button:hover:not(:disabled) { background: #667eea; color: white; border-color: #667eea; }
+        .pagination button:disabled { opacity: 0.5; cursor: not-allowed; background: #f5f5f5; }
+        .pagination span { padding: 0 10px; color: #666; }
+        .pagination input { width: 50px; padding: 8px; border: 1px solid #ddd; border-radius: 6px; text-align: center; }
     </style>
 </head>
 <body>
@@ -99,6 +106,10 @@
             <a href="/admin/books/export" class="btn btn-success" style="text-decoration: none; margin-left: 10px;">
                 <i class="fas fa-file-excel"></i> 导出 Excel
             </a>
+            <button class="btn btn-secondary" onclick="document.getElementById('importFile').click()" style="margin-left: 10px;">
+                <i class="fas fa-upload"></i> 导入 Excel
+            </button>
+            <input type="file" id="importFile" accept=".xlsx,.xls" style="display:none" onchange="importBooks(this)">
         </div>
         <div class="table-wrapper">
             <table id="bookTable">
@@ -107,6 +118,7 @@
                 </thead>
                 <tbody id="bookTableBody"></tbody>
             </table>
+            <div id="bookPagination" class="pagination"></div>
         </div>
     </div>
 </div>
@@ -144,23 +156,30 @@
     function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); document.querySelector('.sidebar-overlay').style.display = document.getElementById('sidebar').classList.contains('open') ? 'block' : 'none'; }
     function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); document.querySelector('.sidebar-overlay').style.display = 'none'; }
 
-function loadBooks(keyword = '') {
-    let url = '/admin/books/list' + (keyword ? '?keyword=' + encodeURIComponent(keyword) : '');
+var bookCurrentPage = 1;
+var bookTotalPages = 1;
+
+function loadBooks(keyword = '', pageNum = 1) {
+    let url = `/admin/books/page?pageNum=${pageNum}&pageSize=10`;
+    if (keyword) {
+        url += '&keyword=' + encodeURIComponent(keyword);
+    }
     axios.get(url).then(res => {
         if (res.data.code === 200) {
+            const data = res.data.data;
             const tbody = document.getElementById('bookTableBody');
             tbody.innerHTML = '';
-            const books = res.data.data;
+            const books = data.list;
 
-            // 添加空数据判断
             if (books.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 40px; color: #999;"><i class="fas fa-inbox"></i> 暂无图书数据</td></tr>';
                 return;
             }
 
-            books.forEach(book => {
+            const startNum = (pageNum - 1) * 10 + 1;
+            books.forEach((book, index) => {
                 const row = tbody.insertRow();
-                row.insertCell(0).innerText = book.bookId;
+                row.insertCell(0).innerText = startNum + index;
                 row.insertCell(1).innerHTML = `<a href="javascript:void(0)" onclick="showBookDetail(${book.bookId})" style="color:#667eea;text-decoration:none;">${book.bookName}</a>`;
                 row.insertCell(2).innerText = book.author;
                 row.insertCell(3).innerText = book.publisher || '-';
@@ -169,8 +188,38 @@ function loadBooks(keyword = '') {
                 row.insertCell(6).innerHTML = `<span class="status-badge ${book.status === '可借' ? 'status-available' : 'status-borrowed'}">${book.status}</span>`;
                 row.insertCell(7).innerHTML = `<button class="btn btn-warning" onclick="editBook(${book.bookId})"><i class="fas fa-edit"></i> 编辑</button> <button class="btn btn-danger" onclick="deleteBook(${book.bookId})"><i class="fas fa-trash"></i> 删除</button>`;
             });
+
+            bookCurrentPage = data.pageNum;
+            bookTotalPages = data.totalPages;
+            renderBookPagination(keyword);
         }
     });
+}
+
+function renderBookPagination(keyword) {
+    const pagination = document.getElementById('bookPagination');
+    if (bookTotalPages <= 1) {
+        pagination.innerHTML = '';
+        return;
+    }
+
+    let html = `
+        <button onclick="loadBooks('${keyword}', ${bookCurrentPage - 1})" ${bookCurrentPage === 1 ? 'disabled' : ''}>上一页</button>
+        <span>第 ${bookCurrentPage} 页 | 当前共有 ${bookTotalPages} 页</span>
+        <button onclick="loadBooks('${keyword}', ${bookCurrentPage + 1})" ${bookCurrentPage === bookTotalPages ? 'disabled' : ''}>下一页</button>
+        <span>跳转到</span>
+        <input type="number" id="bookPageInput" min="1" max="${bookTotalPages}" value="${bookCurrentPage}" onkeypress="if(event.key === 'Enter') jumpToBookPage('${keyword}')">
+        <button onclick="jumpToBookPage('${keyword}')">跳转</button>
+    `;
+    pagination.innerHTML = html;
+}
+
+function jumpToBookPage(keyword) {
+    const input = document.getElementById('bookPageInput');
+    let pageNum = parseInt(input.value);
+    if (pageNum < 1) pageNum = 1;
+    if (pageNum > bookTotalPages) pageNum = bookTotalPages;
+    loadBooks(keyword, pageNum);
 }
 function clearSearch() {
     document.getElementById('keyword').value = '';
@@ -288,6 +337,30 @@ function closeBookDetailModal() {
     }
 
     function closeModal() { document.getElementById('modal').style.display = 'none'; }
+
+    // 导入图书
+    function importBooks(fileInput) {
+        if (!fileInput.files || fileInput.files.length === 0) return;
+
+        var file = fileInput.files[0];
+        var formData = new FormData();
+        formData.append('file', file);
+
+        axios.post('/admin/books/import', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' }
+        }).then(res => {
+            if (res.data.code === 200) {
+                showSuccess(res.data.message || '导入成功');
+                loadBooks();
+            } else {
+                showError(res.data.message || '导入失败');
+            }
+            fileInput.value = ''; // 清空文件选择
+        }).catch(err => {
+            showError('导入失败：' + (err.response?.data?.message || err.message));
+            fileInput.value = '';
+        });
+    }
 
     loadBooks();
 </script>

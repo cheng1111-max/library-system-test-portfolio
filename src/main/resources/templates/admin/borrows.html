@@ -49,6 +49,13 @@
         .custom-select-options div { padding: 10px 12px; cursor: pointer; font-size: 14px; }
         .custom-select-options div:hover { background: #f0f5ff; color: #667eea; }
         .custom-select-options div.selected { background: #667eea; color: white; }
+
+        .pagination { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 20px; }
+        .pagination button { padding: 8px 16px; border: 1px solid #ddd; border-radius: 6px; background: white; cursor: pointer; transition: all 0.3s; }
+        .pagination button:hover:not(:disabled) { background: #667eea; color: white; border-color: #667eea; }
+        .pagination button:disabled { opacity: 0.5; cursor: not-allowed; background: #f5f5f5; }
+        .pagination span { padding: 0 10px; color: #666; }
+        .pagination input { width: 50px; padding: 8px; border: 1px solid #ddd; border-radius: 6px; text-align: center; }
     </style>
 </head>
 <body>
@@ -66,7 +73,7 @@
         <i class="fas fa-file-excel"></i> 导出 Excel
     </a>
 </div>
-    <div class="table-wrapper"><table id="borrowTable"><thead><tr><th>序号</th><th>读者</th><th>书名</th><th>借书日期</th><th>应还日期</th><th>状态</th><th>操作</th></tr></thead><tbody id="borrowTableBody"></tbody></table></div></div></div>
+    <div class="table-wrapper"><table id="borrowTable"><thead><tr><th>序号</th><th>读者</th><th>书名</th><th>借书日期</th><th>应还日期</th><th>状态</th><th>操作</th></tr></thead><tbody id="borrowTableBody"></tbody></table><div id="borrowPagination" class="pagination"></div></div></div></div>
 <div id="borrowModal" class="modal"><div class="modal-content"><h3><i class="fas fa-hand-holding-heart"></i> 借书</h3><div class="custom-select"><button type="button" class="custom-select-trigger" id="readerSelectTrigger" onclick="toggleDropdown('reader')">请选择读者</button><div class="custom-select-options" id="readerSelectOptions"></div></div><div class="custom-select"><button type="button" class="custom-select-trigger" id="bookSelectTrigger" onclick="toggleDropdown('book')">请选择图书</button><div class="custom-select-options" id="bookSelectOptions"></div></div><button class="btn btn-primary" onclick="doBorrow()">确认借书</button><button class="btn" onclick="closeBorrowModal()">取消</button></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
@@ -91,40 +98,37 @@
         return new Date(dueDate) < new Date();
     }
 
-function loadRecords(keyword) {
-    keyword = keyword || '';
-    var url = '/admin/borrows/list';
-    var params = [];
-    if (keyword) params.push('keyword=' + encodeURIComponent(keyword));
+var borrowCurrentPage = 1;
+var borrowTotalPages = 1;
 
-    // 获取 URL 中的 filter 参数
-    var urlParams = new URLSearchParams(window.location.search);
-    var filter = urlParams.get('filter');
-    if (filter) params.push('filter=' + filter);
-
-    if (params.length > 0) url += '?' + params.join('&');
+function loadRecords(keyword = '', pageNum = 1) {
+    let url = `/admin/borrows/page?pageNum=${pageNum}&pageSize=10`;
+    if (keyword) {
+        url += '&keyword=' + encodeURIComponent(keyword);
+    }
 
     axios.get(url).then(function(res) {
         if (res.data.code === 200) {
-            var records = res.data.data;
+            var data = res.data.data;
+            var records = data.list;
             var tbody = document.getElementById('borrowTableBody');
             tbody.innerHTML = '';
-     if (records.length === 0) {
-    var filterMsg = '';
-    var icon = '<i class="fas fa-inbox"></i> ';
-    if (filter === 'today') filterMsg = icon + '今日暂无借阅记录';
-    else if (filter === 'borrowed') filterMsg = icon + '暂无借出中的图书';
-    else if (filter === 'overdue') filterMsg = icon + '暂无逾期未还的图书';
-    else filterMsg = icon + '暂无借阅记录';
-    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 40px; color: #999;">' + filterMsg + '</td></tr>';
-    return;
-}
+
+            if (records.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 40px; color: #999;"><i class="fas fa-inbox"></i> 暂无借阅记录</td></tr>';
+                return;
+            }
+
+            borrowCurrentPage = data.pageNum;
+            borrowTotalPages = data.totalPages;
+            var startNum = (pageNum - 1) * 10 + 1;
+
             for (var i = 0; i < records.length; i++) {
                 var record = records[i];
                 var row = tbody.insertRow();
-                row.insertCell(0).innerText = i + 1;  // 序号
-                row.insertCell(1).innerText = record.readerName;
-                row.insertCell(2).innerText = record.bookName;
+                row.insertCell(0).innerText = startNum + i;
+                row.insertCell(1).innerText = record.readerName || '-';
+                row.insertCell(2).innerText = record.bookName || '-';
                 row.insertCell(3).innerText = formatDate(record.borrowTime);
 
                 var overdue = record.status === '借出中' && isOverdue(record.dueTime);
@@ -150,10 +154,38 @@ function loadRecords(keyword) {
                     row.insertCell(6).innerHTML = '-';
                 }
             }
+
+            renderBorrowPagination(keyword);
         }
     }).catch(function(err) {
         console.error('加载借阅记录失败:', err);
     });
+}
+
+function renderBorrowPagination(keyword) {
+    var pagination = document.getElementById('borrowPagination');
+    if (borrowTotalPages <= 1) {
+        pagination.innerHTML = '';
+        return;
+    }
+
+    var html = `
+        <button onclick="loadRecords('${keyword}', ${borrowCurrentPage - 1})" ${borrowCurrentPage === 1 ? 'disabled' : ''}>上一页</button>
+        <span>第 ${borrowCurrentPage} 页 | 当前共有 ${borrowTotalPages} 页</span>
+        <button onclick="loadRecords('${keyword}', ${borrowCurrentPage + 1})" ${borrowCurrentPage === borrowTotalPages ? 'disabled' : ''}>下一页</button>
+        <span>跳转到</span>
+        <input type="number" id="borrowPageInput" min="1" max="${borrowTotalPages}" value="${borrowCurrentPage}" onkeypress="if(event.key === 'Enter') jumpToBorrowPage('${keyword}')">
+        <button onclick="jumpToBorrowPage('${keyword}')">跳转</button>
+    `;
+    pagination.innerHTML = html;
+}
+
+function jumpToBorrowPage(keyword) {
+    var input = document.getElementById('borrowPageInput');
+    var pageNum = parseInt(input.value);
+    if (pageNum < 1) pageNum = 1;
+    if (pageNum > borrowTotalPages) pageNum = borrowTotalPages;
+    loadRecords(keyword, pageNum);
 }
 
     function searchRecords() {
@@ -268,7 +300,8 @@ function clearSearch() {
             if (res.data.code === 200) {
                 	showSuccess('借书成功');
                 closeBorrowModal();
-                loadRecords();
+                var keyword = document.getElementById('keyword').value || '';
+                loadRecords(keyword, borrowCurrentPage);
             } else {
                 (res.data.message);
             }
@@ -281,7 +314,8 @@ function clearSearch() {
         if (confirm('确认还书吗？')) {
             axios.put('/admin/borrows/return/' + id).then(function(res) {
                 showSuccess(res.data.message);
-                loadRecords();
+                var keyword = document.getElementById('keyword').value || '';
+                loadRecords(keyword, borrowCurrentPage);
             });
         }
     }
@@ -289,7 +323,8 @@ function clearSearch() {
     function renewBook(id) {
         axios.put('/admin/borrows/renew/' + id).then(function(res) {
            showSuccess(res.data.message);
-            loadRecords();
+            var keyword = document.getElementById('keyword').value || '';
+            loadRecords(keyword, borrowCurrentPage);
         });
     }
 

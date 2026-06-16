@@ -44,6 +44,13 @@
         .modal-content input, .modal-content select { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 8px; }
         .form-group { margin-bottom: 15px; }
         .form-group label { display: block; margin-bottom: 5px; font-weight: 500; }
+
+        .pagination { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 20px; }
+        .pagination button { padding: 8px 16px; border: 1px solid #ddd; border-radius: 6px; background: white; cursor: pointer; transition: all 0.3s; }
+        .pagination button:hover:not(:disabled) { background: #667eea; color: white; border-color: #667eea; }
+        .pagination button:disabled { opacity: 0.5; cursor: not-allowed; background: #f5f5f5; }
+        .pagination span { padding: 0 10px; color: #666; }
+        .pagination input { width: 50px; padding: 8px; border: 1px solid #ddd; border-radius: 6px; text-align: center; }
     </style>
 </head>
 <body>
@@ -59,39 +66,83 @@
         <a href="/reader/export" class="btn btn-success" style="text-decoration: none; margin-left: 10px;">
             <i class="fas fa-file-excel"></i> 导出 Excel
         </a>
+        <button class="btn btn-secondary" onclick="document.getElementById('importFile').click()" style="margin-left: 10px;">
+            <i class="fas fa-upload"></i> 导入 Excel
+        </button>
+        <input type="file" id="importFile" accept=".xlsx,.xls" style="display:none" onchange="importReaders(this)">
     </div>
-    <div class="table-wrapper"><table id="readerTable"><thead><tr><th>序号</th><th>账号</th><th>姓名</th><th>手机号</th><th>状态</th><th>注册时间</th><th>操作</th></tr></thead><tbody id="readerTableBody"></tbody></table></div></div></div>
-<div id="modal" class="modal"><div class="modal-content"><h3 id="modalTitle">新增读者</h3><input type="hidden" id="readerId"><div class="form-group"><label>账号 *</label><input type="text" id="readerAccount" placeholder="请输入账号"></div><div class="form-group"><label>姓名 *</label><input type="text" id="readerName" placeholder="请输入姓名"></div><div class="form-group"><label>手机号</label><input type="tel" id="phone" placeholder="请输入手机号"></div><div class="form-group"><label>状态</label><select id="status"><option value="1">启用</option><option value="0">禁用</option></select></div><p style="color:#666;font-size:12px;">* 新增读者默认密码为 123456</p><button class="btn btn-primary" onclick="saveReader()">保存</button><button class="btn" onclick="closeModal()">取消</button></div></div>
+    <div class="table-wrapper"><table id="readerTable"><thead><tr><th>序号</th><th>账号</th><th>姓名</th><th>性别</th><th>学院</th><th>专业</th><th>手机号</th><th>状态</th><th>注册时间</th><th>操作</th></tr></thead><tbody id="readerTableBody"></tbody></table><div id="readerPagination" class="pagination"></div></div></div></div>
+<div id="modal" class="modal"><div class="modal-content"><h3 id="modalTitle">新增读者</h3><input type="hidden" id="readerId"><div class="form-group"><label>账号 *</label><input type="text" id="readerAccount" placeholder="请输入账号"></div><div class="form-group"><label>姓名 *</label><input type="text" id="readerName" placeholder="请输入姓名"></div><div class="form-group"><label>性别</label><input type="text" id="gender" placeholder="男/女"></div><div class="form-group"><label>学院</label><input type="text" id="college" placeholder="请输入学院"></div><div class="form-group"><label>专业</label><input type="text" id="major" placeholder="请输入专业"></div><div class="form-group"><label>手机号</label><input type="tel" id="phone" placeholder="请输入手机号"></div><div class="form-group"><label>状态</label><select id="status"><option value="1">启用</option><option value="0">禁用</option></select></div><p style="color:#666;font-size:12px;">* 新增读者默认密码为 123456</p><button class="btn btn-primary" onclick="saveReader()">保存</button><button class="btn" onclick="closeModal()">取消</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 <script src="/js/common.js"></script>
 <script>
     function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); document.querySelector('.sidebar-overlay').style.display = document.getElementById('sidebar').classList.contains('open') ? 'block' : 'none'; }
     function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); document.querySelector('.sidebar-overlay').style.display = 'none'; }
 
-function loadReaders(keyword = '') {
-    let url = '/reader/list' + (keyword ? '?keyword=' + encodeURIComponent(keyword) : '');
+var readerCurrentPage = 1;
+var readerTotalPages = 1;
+
+function loadReaders(keyword = '', pageNum = 1) {
+    let url = `/reader/page?pageNum=${pageNum}&pageSize=10`;
+    if (keyword) {
+        url += '&keyword=' + encodeURIComponent(keyword);
+    }
     axios.get(url).then(res => {
+        const data = res.data.data;
         const tbody = document.getElementById('readerTableBody');
         tbody.innerHTML = '';
-        const readers = res.data.data;
+        const readers = data.list;
 
-        // 添加空数据判断
         if (readers.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 40px; color: #999;"><i class="fas fa-inbox"></i> 暂无读者数据</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; padding: 40px; color: #999;"><i class="fas fa-inbox"></i> 暂无读者数据</td></tr>';
             return;
         }
 
-        readers.forEach(r => {
+        const startNum = (pageNum - 1) * 10 + 1;
+        readers.forEach((r, index) => {
             const row = tbody.insertRow();
-            row.insertCell(0).innerText = r.readerId;
-            row.insertCell(1).innerText = r.readerNo;
-            row.insertCell(2).innerText = r.readerName;
-            row.insertCell(3).innerText = r.phone || '-';
-            row.insertCell(4).innerHTML = `<span class="status-badge ${r.status === 1 ? 'status-active' : 'status-disabled'}">${r.status === 1 ? '启用' : '禁用'}</span>`;
-            row.insertCell(5).innerText = r.createTime ? new Date(r.createTime).toLocaleDateString() : '-';
-            row.insertCell(6).innerHTML = `<button class="btn btn-warning" onclick="editReader(${r.readerId})"><i class="fas fa-edit"></i> 编辑</button> <button class="btn btn-success" onclick="resetPassword(${r.readerId})"><i class="fas fa-key"></i> 重置密码</button> <button class="btn btn-danger" onclick="deleteReader(${r.readerId})"><i class="fas fa-trash"></i> 删除</button>`;
+            row.insertCell(0).innerText = startNum + index;
+            row.insertCell(1).innerText = r.readerNo || '-';
+            row.insertCell(2).innerText = r.readerName || '-';
+            row.insertCell(3).innerText = r.gender || '-';
+            row.insertCell(4).innerText = r.college || '-';
+            row.insertCell(5).innerText = r.major || '-';
+            row.insertCell(6).innerText = r.phone || '-';
+            row.insertCell(7).innerHTML = `<span class="status-badge ${r.status === 1 ? 'status-active' : 'status-disabled'}">${r.status === 1 ? '启用' : '禁用'}</span>`;
+            row.insertCell(8).innerText = r.createTime ? new Date(r.createTime).toLocaleDateString() : '-';
+            row.insertCell(9).innerHTML = `<button class="btn btn-warning" onclick="editReader(${r.readerId})"><i class="fas fa-edit"></i> 编辑</button> <button class="btn btn-success" onclick="resetPassword(${r.readerId})"><i class="fas fa-key"></i> 重置密码</button> <button class="btn btn-danger" onclick="deleteReader(${r.readerId})"><i class="fas fa-trash"></i> 删除</button>`;
         });
+
+        readerCurrentPage = data.pageNum;
+        readerTotalPages = data.totalPages;
+        renderReaderPagination(keyword);
     });
+}
+
+function renderReaderPagination(keyword) {
+    const pagination = document.getElementById('readerPagination');
+    if (readerTotalPages <= 1) {
+        pagination.innerHTML = '';
+        return;
+    }
+
+    let html = `
+        <button onclick="loadReaders('${keyword}', ${readerCurrentPage - 1})" ${readerCurrentPage === 1 ? 'disabled' : ''}>上一页</button>
+        <span>第 ${readerCurrentPage} 页 | 当前共有 ${readerTotalPages} 页</span>
+        <button onclick="loadReaders('${keyword}', ${readerCurrentPage + 1})" ${readerCurrentPage === readerTotalPages ? 'disabled' : ''}>下一页</button>
+        <span>跳转到</span>
+        <input type="number" id="readerPageInput" min="1" max="${readerTotalPages}" value="${readerCurrentPage}" onkeypress="if(event.key === 'Enter') jumpToReaderPage('${keyword}')">
+        <button onclick="jumpToReaderPage('${keyword}')">跳转</button>
+    `;
+    pagination.innerHTML = html;
+}
+
+function jumpToReaderPage(keyword) {
+    const input = document.getElementById('readerPageInput');
+    let pageNum = parseInt(input.value);
+    if (pageNum < 1) pageNum = 1;
+    if (pageNum > readerTotalPages) pageNum = readerTotalPages;
+    loadReaders(keyword, pageNum);
 }
 
     function searchReaders() { loadReaders(document.getElementById('keyword').value); }
@@ -101,6 +152,9 @@ function loadReaders(keyword = '') {
         document.getElementById('readerId').value = '';
         document.getElementById('readerAccount').value = '';
         document.getElementById('readerName').value = '';
+        document.getElementById('gender').value = '';
+        document.getElementById('college').value = '';
+        document.getElementById('major').value = '';
         document.getElementById('phone').value = '';
         document.getElementById('status').value = '1';
         document.getElementById('modal').style.display = 'flex';
@@ -114,6 +168,9 @@ function loadReaders(keyword = '') {
                 document.getElementById('readerId').value = r.readerId;
                 document.getElementById('readerAccount').value = r.readerNo;
                 document.getElementById('readerName').value = r.readerName;
+                document.getElementById('gender').value = r.gender || '';
+                document.getElementById('college').value = r.college || '';
+                document.getElementById('major').value = r.major || '';
                 document.getElementById('phone').value = r.phone || '';
                 document.getElementById('status').value = r.status;
                 document.getElementById('modal').style.display = 'flex';
@@ -126,6 +183,9 @@ function loadReaders(keyword = '') {
             readerId: document.getElementById('readerId').value || null,
             readerNo: document.getElementById('readerAccount').value,
             readerName: document.getElementById('readerName').value,
+            gender: document.getElementById('gender').value,
+            college: document.getElementById('college').value,
+            major: document.getElementById('major').value,
             phone: document.getElementById('phone').value,
             status: parseInt(document.getElementById('status').value)
         };
@@ -145,6 +205,30 @@ function clearSearch() {
     function deleteReader(id) { if(confirm('确定删除？')) axios.delete('/reader/delete/' + id).then(() => loadReaders()); }
     function resetPassword(id) { if(confirm('重置密码为123456？')) axios.put('/reader/resetPassword/' + id).then(() => showSuccess('密码已重置为123456')); }
     function closeModal() { document.getElementById('modal').style.display = 'none'; }
+
+    // 导入读者
+    function importReaders(fileInput) {
+        if (!fileInput.files || fileInput.files.length === 0) return;
+
+        var file = fileInput.files[0];
+        var formData = new FormData();
+        formData.append('file', file);
+
+        axios.post('/reader/import', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' }
+        }).then(res => {
+            if (res.data.code === 200) {
+                showSuccess(res.data.message || '导入成功');
+                loadReaders();
+            } else {
+                showError(res.data.message || '导入失败');
+            }
+            fileInput.value = '';
+        }).catch(err => {
+            showError('导入失败：' + (err.response?.data?.message || err.message));
+            fileInput.value = '';
+        });
+    }
 
     loadReaders();
 </script>

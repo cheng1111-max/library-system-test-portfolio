@@ -26,4 +26,32 @@
         delete from reader where reader_id=#{readerId}
     </delete>
 
+    <insert id="batchInsert" parameterType="java.util.List">
+        insert into reader(reader_no, reader_name, gender, college, major, class_name, identity_type, phone, password, status)
+        values
+        <foreach collection="list" item="reader" separator=",">
+            (#{reader.readerNo}, #{reader.readerName}, #{reader.gender}, #{reader.college}, #{reader.major}, #{reader.className}, #{reader.identityType}, #{reader.phone}, #{reader.password}, #{reader.status})
+        </foreach>
+    </insert>
+
+    <select id="selectPage" parameterType="java.util.Map" resultType="com.example.librarysystem.entity.Reader">
+        select * from reader
+        <where>
+            <if test="keyword != null and keyword != ''">
+                and (reader_name like concat('%', #{keyword}, '%') or reader_no like concat('%', #{keyword}, '%'))
+            </if>
+        </where>
+        order by reader_id asc
+        limit #{offset}, #{size}
+    </select>
+
+    <select id="count" parameterType="java.lang.String" resultType="java.lang.Integer">
+        select count(*) from reader
+        <where>
+            <if test="keyword != null and keyword != ''">
+                and (reader_name like concat('%', #{keyword}, '%') or reader_no like concat('%', #{keyword}, '%'))
+            </if>
+        </where>
+    </select>
+
 </mapper>

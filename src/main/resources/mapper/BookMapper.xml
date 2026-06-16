@@ -26,4 +26,32 @@
         delete from book where book_id=#{bookId}
     </delete>
 
+    <insert id="batchInsert" parameterType="java.util.List">
+        INSERT IGNORE INTO book(isbn, book_name, author, publisher, publish_date, location, total_stock, available_stock, category, book_intro)
+        VALUES
+        <foreach collection="list" item="book" separator=",">
+            (#{book.isbn}, #{book.bookName}, #{book.author}, #{book.publisher}, #{book.publishDate}, #{book.location}, #{book.totalStock}, #{book.availableStock}, #{book.category}, #{book.bookIntro})
+        </foreach>
+    </insert>
+
+    <select id="selectPage" parameterType="java.util.Map" resultType="com.example.librarysystem.entity.Book">
+        select * from book
+        <where>
+            <if test="keyword != null and keyword != ''">
+                and (book_name like concat('%', #{keyword}, '%') or author like concat('%', #{keyword}, '%'))
+            </if>
+        </where>
+        order by book_id asc
+        limit #{offset}, #{size}
+    </select>
+
+    <select id="count" parameterType="java.lang.String" resultType="java.lang.Integer">
+        select count(*) from book
+        <where>
+            <if test="keyword != null and keyword != ''">
+                and (book_name like concat('%', #{keyword}, '%') or author like concat('%', #{keyword}, '%'))
+            </if>
+        </where>
+    </select>
+
 </mapper>

@@ -10,7 +10,7 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
   sql:
     init:
-      mode: always
+      mode: never   # 改为 never，不再每次启动都重新初始化数据库
       schema-locations: classpath:sql/library_db.sql
       continue-on-error: false
       separator: ;
