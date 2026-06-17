@@ -55,7 +55,7 @@
         ORDER BY br.borrow_time DESC
     </select>
 
-    <insert id="insert" parameterType="com.example.librarysystem.entity.BorrowRecord">
+    <insert id="insert" parameterType="com.example.librarysystem.entity.BorrowRecord" useGeneratedKeys="true" keyProperty="borrowId">
         insert into borrow_record(reader_id, book_id, borrow_time, due_time, return_time, status, overdue_days, admin_id)
         values(#{readerId}, #{bookId}, #{borrowTime}, #{dueTime}, #{returnTime}, #{status}, #{overdueDays}, #{adminId})
     </insert>
@@ -92,6 +92,19 @@
         LEFT JOIN reader r ON br.reader_id = r.reader_id
         LEFT JOIN book b ON br.book_id = b.book_id
         <where>
+            <if test="keyword != null and keyword != ''">
+                and (r.reader_name like concat('%', #{keyword}, '%') or b.book_name like concat('%', #{keyword}, '%'))
+            </if>
+        </where>
+    </select>
+
+    <!-- 根据 borrowId 和 keyword 计算该记录在第几页（按 borrow_time DESC 排序） -->
+    <select id="countBeforeBorrowId" parameterType="java.util.Map" resultType="java.lang.Integer">
+        SELECT COUNT(*) + 1 FROM borrow_record br
+        LEFT JOIN reader r ON br.reader_id = r.reader_id
+        LEFT JOIN book b ON br.book_id = b.book_id
+        <where>
+            br.borrow_time > (SELECT borrow_time FROM borrow_record WHERE borrow_id = #{borrowId})
             <if test="keyword != null and keyword != ''">
                 and (r.reader_name like concat('%', #{keyword}, '%') or b.book_name like concat('%', #{keyword}, '%'))
             </if>

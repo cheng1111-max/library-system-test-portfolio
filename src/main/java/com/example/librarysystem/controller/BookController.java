@@ -68,12 +68,25 @@ public class BookController {
     @PostMapping("/books/add")
     @ResponseBody
     public Result<?> addBook(@RequestBody Book book) {
-        if (book.getAvailableStock() == null) {
-            book.setAvailableStock(1);
+        try {
+            if (book.getAvailableStock() == null) {
+                book.setAvailableStock(1);
+            }
+            if (book.getTotalStock() == null) {
+                book.setTotalStock(1);
+            }
+            dataService.addBook(book);
+            try {
+                sqlExportUtil.appendBooksToSql(java.util.Arrays.asList(book));
+            } catch (Exception ex) {
+                log.warn("同步图书到SQL文件失败：{}", ex.getMessage());
+            }
+            log.info("新增图书：{}", book.getBookName());
+            return Result.success(book);
+        } catch (Exception e) {
+            log.error("新增图书失败：", e);
+            return Result.fail("新增图书失败：" + e.getMessage());
         }
-        dataService.addBook(book);
-        log.info("新增图书：{}", book.getBookName());
-        return Result.success(book);
     }
 
     // 修改图书
@@ -93,7 +106,11 @@ public class BookController {
     @DeleteMapping("/books/delete/{id}")
     @ResponseBody
     public Result<?> deleteBook(@PathVariable Long id) {
+        Book book = dataService.getBookById(id);
         dataService.deleteBook(id);
+        if (book != null && book.getIsbn() != null) {
+            sqlExportUtil.removeFromDataSql("book_data.sql", "'" + book.getIsbn() + "'");
+        }
         log.info("删除图书：{}", id);
         return Result.success("删除成功");
     }
@@ -273,8 +290,8 @@ public class BookController {
             }
 
             log.info("批量导入图书完成，成功 {} 条", count);
-            sqlExportUtil.exportDatabaseToSql();
-            return Result.success("成功导入 " + count + " 本图书，已同步更新SQL脚本");
+            sqlExportUtil.appendBooksToSql(books);
+            return Result.success("成功导入 " + count + " 本图书，已同步更新book_data.sql");
         } catch (Exception e) {
             log.error("导入图书失败", e);
             return Result.fail("导入失败：" + e.getMessage());

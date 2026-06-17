@@ -16,4 +16,5 @@ public interface BorrowRecordMapper {
     List<BorrowRecord> selectByReaderId(@Param("readerId") Integer readerId);
     List<BorrowRecord> selectPage(@Param("keyword") String keyword, @Param("offset") int offset, @Param("size") int size);
     int count(@Param("keyword") String keyword);
+    int countBeforeBorrowId(@Param("borrowId") Integer borrowId, @Param("keyword") String keyword);
 }

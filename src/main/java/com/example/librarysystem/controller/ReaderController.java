@@ -138,16 +138,29 @@ public class ReaderController {
     @PostMapping("/add")
     @ResponseBody
     public Result addReader(@RequestBody Reader reader) {
-        boolean exists = dataService.getAllReaders().stream()
-                .anyMatch(r -> r.getReaderNo() != null && r.getReaderNo().equals(reader.getReaderNo()));
-        if (exists) {
-            return Result.fail("账号已存在");
+        try {
+            boolean exists = dataService.getAllReaders().stream()
+                    .anyMatch(r -> r.getReaderNo() != null && r.getReaderNo().equals(reader.getReaderNo()));
+            if (exists) {
+                return Result.fail("账号已存在");
+            }
+            reader.setStatus(1);
+            reader.setPassword("123456");
+            if (reader.getClassName() == null || reader.getClassName().isEmpty()) reader.setClassName("无");
+            if (reader.getIdentityType() == null || reader.getIdentityType().isEmpty()) reader.setIdentityType("学生");
+            reader.setCreateTime(new java.util.Date());
+            dataService.addReader(reader);
+            try {
+                sqlExportUtil.appendReadersToSql(java.util.Arrays.asList(reader));
+            } catch (Exception ex) {
+                log.warn("同步读者到SQL文件失败：{}", ex.getMessage());
+            }
+            log.info("新增读者：{}", reader.getReaderNo());
+            return Result.success(reader);
+        } catch (Exception e) {
+            log.error("新增读者失败：", e);
+            return Result.fail("新增读者失败：" + e.getMessage());
         }
-        reader.setStatus(1);
-        reader.setCreateTime(new java.util.Date());
-        dataService.addReader(reader);
-        log.info("新增读者：{}", reader.getReaderNo());
-        return Result.success(reader);
     }
 
     @PutMapping("/update")
@@ -159,6 +172,12 @@ public class ReaderController {
         }
         reader.setPassword(existing.getPassword());
         reader.setCreateTime(existing.getCreateTime());
+        if (reader.getClassName() == null || reader.getClassName().isEmpty()) reader.setClassName(existing.getClassName());
+        if (reader.getIdentityType() == null || reader.getIdentityType().isEmpty()) reader.setIdentityType(existing.getIdentityType());
+        if (reader.getGender() == null || reader.getGender().isEmpty()) reader.setGender(existing.getGender());
+        if (reader.getCollege() == null || reader.getCollege().isEmpty()) reader.setCollege(existing.getCollege());
+        if (reader.getMajor() == null || reader.getMajor().isEmpty()) reader.setMajor(existing.getMajor());
+        if (reader.getPhone() == null || reader.getPhone().isEmpty()) reader.setPhone(existing.getPhone());
         dataService.updateReader(reader);
         log.info("修改读者：{}", reader.getReaderNo());
         return Result.success(reader);
@@ -167,7 +186,11 @@ public class ReaderController {
     @DeleteMapping("/delete/{id}")
     @ResponseBody
     public Result deleteReader(@PathVariable Integer id) {
+        Reader reader = dataService.getReaderById(id);
         dataService.deleteReader(id);
+        if (reader != null && reader.getReaderNo() != null) {
+            sqlExportUtil.removeFromDataSql("reader_data.sql", "'" + reader.getReaderNo() + "'");
+        }
         log.info("删除读者：{}", id);
         return Result.success("删除成功");
     }
@@ -487,8 +510,8 @@ public class ReaderController {
             }
 
             log.info("批量导入读者：共 {} 条", count);
-            sqlExportUtil.exportDatabaseToSql();
-            return Result.success("成功导入 " + count + " 位读者，已同步更新SQL脚本");
+            sqlExportUtil.appendReadersToSql(readers);
+            return Result.success("成功导入 " + count + " 位读者，已同步更新reader_data.sql");
         } catch (Exception e) {
             log.error("导入读者失败", e);
             return Result.fail("导入失败：" + e.getMessage());

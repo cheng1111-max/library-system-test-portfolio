@@ -10,10 +10,17 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
   sql:
     init:
-      mode: always   # 自动执行SQL脚本初始化数据库
-      schema-locations: classpath:sql/library_db.sql
-      continue-on-error: false
+      mode: never
+      # 首次部署需要初始化数据时，可临时改为 always 并打开下面的注释
+      # schema-locations:
+      #   - classpath:sql/library_db.sql
+      # data-locations:
+      #   - classpath:sql/reader_data.sql
+      #   - classpath:sql/book_data.sql
+      #   - classpath:sql/borrow_data.sql
+      continue-on-error: true
       separator: ;
+      encoding: utf-8
 
 mybatis:
   mapper-locations: classpath:mapper/**/*.xml

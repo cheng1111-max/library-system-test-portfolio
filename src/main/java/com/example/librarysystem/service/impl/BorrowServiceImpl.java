@@ -2,9 +2,11 @@ package com.example.librarysystem.service.impl;
 
 import com.example.librarysystem.entity.Book;
 import com.example.librarysystem.entity.BorrowRecord;
+import com.example.librarysystem.entity.Notice;
 import com.example.librarysystem.entity.Reader;
 import com.example.librarysystem.mapper.BookMapper;
 import com.example.librarysystem.mapper.BorrowRecordMapper;
+import com.example.librarysystem.mapper.NoticeMapper;
 import com.example.librarysystem.mapper.ReaderMapper;
 import com.example.librarysystem.service.BorrowService;
 import com.example.librarysystem.utils.Result;
@@ -25,6 +27,8 @@ public class BorrowServiceImpl implements BorrowService {
     private BookMapper bookMapper;
     @Autowired
     private ReaderMapper readerMapper;
+    @Autowired
+    private NoticeMapper noticeMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -118,9 +122,10 @@ public class BorrowServiceImpl implements BorrowService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Result remindOverdueReaders() {
         List<BorrowRecord> allRecords = borrowRecordMapper.selectAll();
-        
+
         List<BorrowRecord> overdueRecords = allRecords.stream()
                 .filter(b -> "借出中".equals(b.getStatus())
                         && b.getDueTime() != null
@@ -131,21 +136,38 @@ public class BorrowServiceImpl implements BorrowService {
             return Result.success("当前没有逾期未还的图书");
         }
 
+        int successCount = 0;
         StringBuilder reminder = new StringBuilder();
-        reminder.append("逾期未还提醒：\n");
-        
+        reminder.append("已向 ").append(overdueRecords.size()).append(" 位读者发送逾期提醒：\n");
+
         for (BorrowRecord record : overdueRecords) {
             Reader reader = readerMapper.selectById(record.getReaderId());
             Book book = bookMapper.selectById(record.getBookId());
-            
+
             long overdueDays = (new Date().getTime() - record.getDueTime().getTime()) / (1000 * 60 * 60 * 24);
-            
-            reminder.append(String.format("读者【%s】借阅的《%s》已逾期%d天，请尽快归还。\n",
+
+            String content = String.format("您借阅的《%s》已逾期%d天，请尽快归还。",
+                    book != null ? book.getBookName() : "未知",
+                    overdueDays);
+
+            Notice notice = new Notice();
+            notice.setReaderId(record.getReaderId());
+            notice.setBorrowId(record.getBorrowId());
+            notice.setContent(content);
+            notice.setNoticeType("逾期提醒");
+            notice.setIsRead(0);
+            notice.setSendTime(new Date());
+
+            int row = noticeMapper.insert(notice);
+            if (row > 0) successCount++;
+
+            reminder.append(String.format("读者【%s】《%s》已逾期%d天。\n",
                     reader != null ? reader.getReaderName() : "未知",
                     book != null ? book.getBookName() : "未知",
                     overdueDays));
         }
 
+        reminder.append("\n共成功发送 ").append(successCount).append(" 条逾期提醒通知，已同步到读者端\"我的通知\"。");
         return Result.success(reminder.toString());
     }
 }

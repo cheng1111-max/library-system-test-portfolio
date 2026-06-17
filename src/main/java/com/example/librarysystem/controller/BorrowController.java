@@ -36,6 +36,9 @@ public class BorrowController {
     @Autowired
     private BorrowRecordService borrowRecordService;
 
+    @Autowired
+    private com.example.librarysystem.utils.SqlExportUtil sqlExportUtil;
+
     @GetMapping("/borrows")
     public String borrowsPage() {
         return "admin/borrows";
@@ -112,63 +115,75 @@ public class BorrowController {
     @PostMapping("/borrows/borrow")
     @ResponseBody
     public Result borrowBook(@RequestParam Integer readerId,
-                             @RequestParam Long bookId) {
-        Reader reader = dataService.getReaderById(readerId);
-        if (reader == null) {
-            return Result.fail("读者不存在");
+                             @RequestParam Integer bookId) {
+        try {
+            Reader reader = dataService.getReaderById(readerId);
+            if (reader == null) {
+                return Result.fail("读者不存在");
+            }
+            if (reader.getStatus() == 0) {
+                return Result.fail("读者账号已被禁用，无法借书");
+            }
+            Book book = dataService.getBookById(bookId.longValue());
+            if (book == null) {
+                return Result.fail("图书不存在");
+            }
+
+            if (!"可借".equals(book.getStatus())) {
+                return Result.fail("图书已被借出");
+            }
+
+            if (book.getAvailableStock() == null || book.getAvailableStock() <= 0) {
+                return Result.fail("图书库存不足，无法借阅");
+            }
+
+            List<BorrowRecord> readerBorrows = dataService.getBorrowRecordsByReaderId(readerId);
+            long currentBorrowCount = readerBorrows.stream()
+                    .filter(b -> "借出中".equals(b.getStatus()))
+                    .count();
+            if (currentBorrowCount >= 10) {
+                return Result.fail("您已借阅10本图书，已达到上限，无法继续借阅");
+            }
+
+            boolean hasOverdue = readerBorrows.stream()
+                    .anyMatch(b -> "借出中".equals(b.getStatus())
+                            && b.getDueTime() != null && b.getDueTime().before(new Date()));
+            if (hasOverdue) {
+                return Result.fail("该读者有逾期图书未还，无法继续借书");
+            }
+
+            Calendar cal = Calendar.getInstance();
+            cal.add(Calendar.DAY_OF_MONTH, 30);
+            Date dueTime = cal.getTime();
+
+            BorrowRecord record = new BorrowRecord();
+            record.setReaderId(readerId);
+            record.setBookId(bookId);
+            record.setBorrowTime(new Date());
+            record.setDueTime(dueTime);
+            record.setStatus("借出中");
+            record.setReturnTime(null);
+            record.setOverdueDays(0);
+            record.setAdminId(0);
+
+            dataService.addBorrowRecord(record);
+
+            book.setAvailableStock(book.getAvailableStock() - 1);
+            dataService.updateBook(book);
+
+            // SQL 同步用 try-catch 包装，避免文件操作异常影响主流程
+            try {
+                sqlExportUtil.appendBorrowsToSql(java.util.Arrays.asList(record));
+            } catch (Exception ex) {
+                log.warn("同步借阅记录到SQL文件失败：{}", ex.getMessage());
+            }
+
+            log.info("借书成功：读者【{}】借了《{}》", reader.getReaderName(), book.getBookName());
+            return Result.success(record.getBorrowId());
+        } catch (Exception e) {
+            log.error("借书失败：readerId={}, bookId={}, 错误：", readerId, bookId, e);
+            return Result.fail("借书失败：" + e.getMessage());
         }
-        // 添加状态检查
-        if (reader.getStatus() == 0) {
-            return Result.fail("读者账号已被禁用，无法借书");
-        }
-        Book book = dataService.getBookById(bookId);
-        if (book == null) {
-            return Result.fail("图书不存在");
-        }
-
-        if (!"可借".equals(book.getStatus())) {
-            return Result.fail("图书已被借出");
-        }
-
-        if (book.getAvailableStock() == null || book.getAvailableStock() <= 0) {
-            return Result.fail("图书库存不足，无法借阅");
-        }
-
-        List<BorrowRecord> readerBorrows = dataService.getBorrowRecordsByReaderId(readerId);
-        long currentBorrowCount = readerBorrows.stream()
-                .filter(b -> "借出中".equals(b.getStatus()))  // ✅ 改为字符串比较
-                .count();
-        if (currentBorrowCount >= 10) {
-            return Result.fail("您已借阅10本图书，已达到上限，无法继续借阅");
-        }
-
-        boolean hasOverdue = readerBorrows.stream()
-                .anyMatch(b -> "借出中".equals(b.getStatus())  // ✅ 改为字符串比较
-                        && b.getDueTime() != null && b.getDueTime().before(new Date()));
-        if (hasOverdue) {
-            return Result.fail("该读者有逾期图书未还，无法继续借书");
-        }
-
-        Calendar cal = Calendar.getInstance();
-        cal.add(Calendar.DAY_OF_MONTH, 30);
-        Date dueTime = cal.getTime();
-
-        BorrowRecord record = new BorrowRecord();
-        record.setReaderId(readerId);
-        record.setBookId(bookId.intValue());
-        record.setBorrowTime(new Date());
-        record.setDueTime(dueTime);
-        record.setStatus("借出中");  // ✅ 改为字符串
-        record.setReturnTime(null);
-        record.setOverdueDays(0);
-
-        dataService.addBorrowRecord(record);
-
-        book.setAvailableStock(book.getAvailableStock() - 1);
-        dataService.updateBook(book);
-
-        log.info("借书成功：读者【{}】借了《{}》", reader.getReaderName(), book.getBookName());
-        return Result.success("借书成功");
     }
 
     // 还书
@@ -230,6 +245,16 @@ public class BorrowController {
             return Result.fail("记录不存在");
         }
         return Result.success(record);
+    }
+
+    // 查询某条借阅记录在第几页
+    @GetMapping("/borrows/find-page")
+    @ResponseBody
+    public Result findBorrowPage(
+            @RequestParam Integer borrowId,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return borrowRecordService.findPage(borrowId, keyword, pageSize);
     }
 
     @PostMapping("/borrows/remind-overdue")

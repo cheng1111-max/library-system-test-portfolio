@@ -51,6 +51,58 @@
         .pagination button:disabled { opacity: 0.5; cursor: not-allowed; background: #f5f5f5; }
         .pagination span { padding: 0 10px; color: #666; }
         .pagination input { width: 50px; padding: 8px; border: 1px solid #ddd; border-radius: 6px; text-align: center; }
+
+        /* 暗黑模式 */
+        html[data-theme="dark"] body { background: #17191f !important; color: #e5e7eb !important; }
+        html[data-theme="dark"] .content { background: #17191f !important; }
+        html[data-theme="dark"] .card {
+            background: #1c1e25 !important; border: 1px solid #2d313e !important;
+            color: #e5e7eb !important; box-shadow: 0 2px 12px rgba(0,0,0,0.3) !important;
+        }
+        html[data-theme="dark"] .card h2, html[data-theme="dark"] .card h3 { color: #ffffff !important; }
+        html[data-theme="dark"] .card h2 i, html[data-theme="dark"] .card h3 i { color: #818cf8 !important; }
+        html[data-theme="dark"] .card p, html[data-theme="dark"] .card span { color: #d1d5db !important; }
+        html[data-theme="dark"] .sidebar {
+            background: #1c1e25 !important; border-right: 1px solid #2d313e !important; color: #e5e7eb !important;
+        }
+        html[data-theme="dark"] .sidebar a { color: #d1d5db !important; }
+        html[data-theme="dark"] .sidebar a:hover,
+        html[data-theme="dark"] .sidebar a.active { background: #272a33 !important; color: #818cf8 !important; border-left-color: #818cf8 !important; }
+        html[data-theme="dark"] .search-box input {
+            background: #22242b !important; color: #ffffff !important; border: 1px solid #374151 !important;
+        }
+        html[data-theme="dark"] .search-box input:focus { border-color: #818cf8 !important; }
+        html[data-theme="dark"] .search-box input::placeholder { color: #8b949e !important; }
+        html[data-theme="dark"] table { background: #1c1e25 !important; color: #e5e7eb !important; }
+        html[data-theme="dark"] th { background: #272a33 !important; color: #ffffff !important; border-bottom: 2px solid #2d313e !important; }
+        html[data-theme="dark"] td { color: #d1d5db !important; border-bottom: 1px solid #2d313e !important; background: #1c1e25 !important; }
+        html[data-theme="dark"] tr:nth-child(even) td { background: #23252c !important; }
+        html[data-theme="dark"] tr:hover td { background: #272a33 !important; }
+        html[data-theme="dark"] td a { color: #818cf8 !important; }
+        html[data-theme="dark"] .status-available { background: #34d399 !important; color: #17191f !important; }
+        html[data-theme="dark"] .status-borrowed { background: #f87171 !important; color: #17191f !important; }
+        html[data-theme="dark"] .pagination button {
+            background: #1c1e25 !important; color: #e5e7eb !important; border: 1px solid #2d313e !important;
+        }
+        html[data-theme="dark"] .pagination button:hover:not(:disabled) {
+            background: #818cf8 !important; color: #ffffff !important; border-color: #818cf8 !important;
+        }
+        html[data-theme="dark"] .pagination button:disabled { background: #22242b !important; color: #6b7280 !important; }
+        html[data-theme="dark"] .pagination span, html[data-theme="dark"] .pagination .page-info { color: #d1d5db !important; }
+        html[data-theme="dark"] .pagination input,
+        html[data-theme="dark"] .pagination .page-item .page-link {
+            background: #22242b !important; color: #ffffff !important; border: 1px solid #374151 !important;
+        }
+        html[data-theme="dark"] .pagination .page-item.active .page-link { background: #818cf8 !important; color: #ffffff !important; border-color: #818cf8 !important; }
+        html[data-theme="dark"] .modal-content {
+            background: #1c1e25 !important; color: #e5e7eb !important; border: 1px solid #2d313e !important;
+        }
+        html[data-theme="dark"] .modal-content input,
+        html[data-theme="dark"] .modal-content select,
+        html[data-theme="dark"] .form-group input {
+            background: #22242b !important; color: #ffffff !important; border: 1px solid #374151 !important;
+        }
+        html[data-theme="dark"] .form-group label { color: #d1d5db !important; }
     </style>
 </head>
 <body>
@@ -192,17 +244,29 @@ function jumpToReaderPage(keyword) {
         if(!reader.readerNo || !reader.readerName) return showWarning('请填写账号和姓名');
         let url = reader.readerId ? '/reader/update' : '/reader/add';
         let method = reader.readerId ? 'put' : 'post';
-        axios[method](url, reader).then(() => {
-            closeModal();
-            loadReaders();
-            showSuccess(reader.readerId ? '修改成功' : '新增成功，默认密码123456');
+        axios[method](url, reader).then(res => {
+            if (res.data && res.data.code === 200) {
+                closeModal();
+                loadReaders();
+                showSuccess(reader.readerId ? '修改成功' : '新增成功，默认密码123456');
+            } else {
+                showError(res.data ? res.data.message : '保存失败');
+            }
+        }).catch(err => {
+            showError('保存失败：' + (err.response?.data?.message || err.message));
         });
     }
 function clearSearch() {
     document.getElementById('keyword').value = '';
     loadReaders();
 }
-    function deleteReader(id) { if(confirm('确定删除？')) axios.delete('/reader/delete/' + id).then(() => loadReaders()); }
+    function deleteReader(id) {
+        if(confirm('确定删除？')) {
+            var currentKeyword = document.getElementById('keyword') ? document.getElementById('keyword').value : '';
+            var currentPage = (typeof readerCurrentPage !== 'undefined') ? readerCurrentPage : 1;
+            axios.delete('/reader/delete/' + id).then(() => loadReaders(currentKeyword, currentPage));
+        }
+    }
     function resetPassword(id) { if(confirm('重置密码为123456？')) axios.put('/reader/resetPassword/' + id).then(() => showSuccess('密码已重置为123456')); }
     function closeModal() { document.getElementById('modal').style.display = 'none'; }
 

@@ -9,4 +9,5 @@ public interface BorrowRecordService {
     Result update(BorrowRecord record);
     Result delete(Integer id);
     Result page(String keyword, int pageNum, int pageSize);
+    Result findPage(Integer borrowId, String keyword, int pageSize);
 }

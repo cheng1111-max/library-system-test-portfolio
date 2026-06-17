@@ -48,4 +48,12 @@ public class BorrowRecordServiceImpl implements BorrowRecordService {
         PageResult<BorrowRecord> pageResult = PageResult.of(list, pageNum, pageSize, total);
         return Result.success(pageResult);
     }
+
+    @Override
+    public Result findPage(Integer borrowId, String keyword, int pageSize) {
+        int rowNumber = borrowRecordMapper.countBeforeBorrowId(borrowId, keyword);
+        if (rowNumber <= 0) rowNumber = 1;
+        int pageNum = (rowNumber - 1) / pageSize + 1;
+        return Result.success(pageNum);
+    }
 }
