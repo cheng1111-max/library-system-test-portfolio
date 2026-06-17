@@ -3,7 +3,9 @@
 -- 自动生成，请勿手动修改
 -- ========================================
 
--- 1. 删除现有表
+SET FOREIGN_KEY_CHECKS = 0;
+
+DROP TABLE IF EXISTS notice;
 DROP TABLE IF EXISTS borrow_record;
 DROP TABLE IF EXISTS book;
 DROP TABLE IF EXISTS reader;
@@ -51,6 +53,20 @@ CREATE TABLE borrow_record (
     FOREIGN KEY (reader_id) REFERENCES reader(reader_id),
     FOREIGN KEY (book_id) REFERENCES book(book_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE notice (
+    notice_id INT AUTO_INCREMENT PRIMARY KEY,
+    reader_id INT,
+    borrow_id INT,
+    content TEXT,
+    notice_type VARCHAR(50),
+    send_time DATETIME,
+    is_read INT DEFAULT 0,
+    FOREIGN KEY (reader_id) REFERENCES reader(reader_id),
+    FOREIGN KEY (borrow_id) REFERENCES borrow_record(borrow_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+SET FOREIGN_KEY_CHECKS = 1;
 
 -- 5. 插入读者数据 (150条)
 INSERT INTO reader (reader_no, reader_name, gender, college, major, class_name, identity_type, phone, password, status, create_time) VALUES

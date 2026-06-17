@@ -3,6 +3,7 @@ package com.example.librarysystem.utils;
 import com.example.librarysystem.entity.Book;
 import com.example.librarysystem.entity.Reader;
 import com.example.librarysystem.entity.BorrowRecord;
+import com.example.librarysystem.entity.Notice;
 import com.example.librarysystem.service.DataService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -29,7 +30,11 @@ public class SqlExportUtil {
             writer.write("-- 自动生成，请勿手动修改\n");
             writer.write("-- ========================================\n\n");
 
+            writer.write("-- 禁用外键检查（避免删除表时冲突）\n");
+            writer.write("SET FOREIGN_KEY_CHECKS = 0;\n\n");
+
             writer.write("-- 1. 删除现有表\n");
+            writer.write("DROP TABLE IF EXISTS notice;\n");
             writer.write("DROP TABLE IF EXISTS borrow_record;\n");
             writer.write("DROP TABLE IF EXISTS book;\n");
             writer.write("DROP TABLE IF EXISTS reader;\n\n");
@@ -78,6 +83,22 @@ public class SqlExportUtil {
             writer.write("    FOREIGN KEY (book_id) REFERENCES book(book_id)\n");
             writer.write(") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;\n\n");
 
+            writer.write("-- 5. 创建通知表\n");
+            writer.write("CREATE TABLE notice (\n");
+            writer.write("    notice_id INT AUTO_INCREMENT PRIMARY KEY,\n");
+            writer.write("    reader_id INT,\n");
+            writer.write("    borrow_id INT,\n");
+            writer.write("    content TEXT,\n");
+            writer.write("    notice_type VARCHAR(50),\n");
+            writer.write("    send_time DATETIME,\n");
+            writer.write("    is_read INT DEFAULT 0,\n");
+            writer.write("    FOREIGN KEY (reader_id) REFERENCES reader(reader_id),\n");
+            writer.write("    FOREIGN KEY (borrow_id) REFERENCES borrow_record(borrow_id)\n");
+            writer.write(") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;\n\n");
+
+            writer.write("-- 启用外键检查\n");
+            writer.write("SET FOREIGN_KEY_CHECKS = 1;\n\n");
+
             List<Reader> readers = dataService.getAllReaders();
             if (!readers.isEmpty()) {
                 writer.write("-- 5. 插入读者数据 (" + readers.size() + "条)\n");
@@ -116,6 +137,21 @@ public class SqlExportUtil {
                     BorrowRecord br = borrows.get(i);
                     writer.write("    (" + br.getReaderId() + ", " + br.getBookId() + ", " + formatDateTime(br.getBorrowTime()) + ", " + formatDateTime(br.getDueTime()) + ", " + formatDateTime(br.getReturnTime()) + ", '" + escapeSql(br.getStatus()) + "')");
                     if (i < borrows.size() - 1) {
+                        writer.write(",\n");
+                    } else {
+                        writer.write(";\n\n");
+                    }
+                }
+            }
+
+            List<Notice> notices = dataService.getAllPersonalNotices();
+            if (!notices.isEmpty()) {
+                writer.write("-- 8. 插入通知数据 (" + notices.size() + "条)\n");
+                writer.write("INSERT INTO notice (reader_id, borrow_id, content, notice_type, send_time, is_read) VALUES\n");
+                for (int i = 0; i < notices.size(); i++) {
+                    Notice n = notices.get(i);
+                    writer.write("    (" + (n.getReaderId() != null ? n.getReaderId() : "NULL") + ", " + (n.getBorrowId() != null ? n.getBorrowId() : "NULL") + ", '" + escapeSql(n.getContent()) + "', '" + escapeSql(n.getNoticeType()) + "', " + formatDateTime(n.getSendTime()) + ", " + (n.getIsRead() != null ? n.getIsRead() : 0) + ")");
+                    if (i < notices.size() - 1) {
                         writer.write(",\n");
                     } else {
                         writer.write(";\n");

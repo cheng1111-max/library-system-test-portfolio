@@ -188,6 +188,10 @@ public class DataService {
         return noticeMapper.selectByReaderId(readerId);
     }
 
+    public List<Notice> getAllPersonalNotices() {
+        return noticeMapper.selectAll();
+    }
+
     public void addNotice(Notice notice) {
         noticeMapper.insert(notice);
     }
