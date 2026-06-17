@@ -30,6 +30,9 @@ public class BookController {
     @Autowired
     private DataService dataService;
 
+    @Autowired
+    private com.example.librarysystem.utils.SqlExportUtil sqlExportUtil;
+
     // 图书管理页面
     @GetMapping("/books")
     public String booksPage() {
@@ -270,7 +273,8 @@ public class BookController {
             }
 
             log.info("批量导入图书完成，成功 {} 条", count);
-            return Result.success("成功导入 " + count + " 本图书");
+            sqlExportUtil.exportDatabaseToSql();
+            return Result.success("成功导入 " + count + " 本图书，已同步更新SQL脚本");
         } catch (Exception e) {
             log.error("导入图书失败", e);
             return Result.fail("导入失败：" + e.getMessage());

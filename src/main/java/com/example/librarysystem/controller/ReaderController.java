@@ -35,6 +35,9 @@ public class ReaderController {
     @Autowired
     private DataService dataService;
 
+    @Autowired
+    private com.example.librarysystem.utils.SqlExportUtil sqlExportUtil;
+
     // ========== 读者端（前台） ==========
 
     @PostMapping("/login")
@@ -484,7 +487,8 @@ public class ReaderController {
             }
 
             log.info("批量导入读者：共 {} 条", count);
-            return Result.success("成功导入 " + count + " 位读者");
+            sqlExportUtil.exportDatabaseToSql();
+            return Result.success("成功导入 " + count + " 位读者，已同步更新SQL脚本");
         } catch (Exception e) {
             log.error("导入读者失败", e);
             return Result.fail("导入失败：" + e.getMessage());
