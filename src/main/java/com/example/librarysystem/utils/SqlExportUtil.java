@@ -16,22 +16,20 @@ import java.util.List;
 public class SqlExportUtil {
 
     private static final String SQL_BASE_DIR = "./src/main/resources/sql/";
-    private static final String BOOK_SQL = SQL_BASE_DIR + "book_data.sql";
-    private static final String READER_SQL = SQL_BASE_DIR + "reader_data.sql";
-    private static final String BORROW_SQL = SQL_BASE_DIR + "borrow_data.sql";
+    private static final String LIBRARY_SQL = SQL_BASE_DIR + "library_db.sql";
 
     @Autowired
     private DataService dataService;
 
-    // ========== 追加图书到 book_data.sql ==========
+    // ========== 追加图书到 library_db.sql ==========
     public void appendBooksToSql(List<Book> newBooks) {
         if (newBooks == null || newBooks.isEmpty()) return;
         try {
-            Path path = Paths.get(BOOK_SQL);
+            Path path = Paths.get(LIBRARY_SQL);
             Files.createDirectories(path.getParent());
 
             StringBuilder newRecords = new StringBuilder();
-            newRecords.append("    -- === Excel导入 (").append(newBooks.size()).append("条) ===\n");
+            newRecords.append("    -- === 新增图书 (").append(newBooks.size()).append("条) ===\n");
             for (int i = 0; i < newBooks.size(); i++) {
                 Book b = newBooks.get(i);
                 newRecords.append("    ('").append(escapeSql(b.getIsbn())).append("', '")
@@ -47,23 +45,23 @@ public class SqlExportUtil {
                 if (i < newBooks.size() - 1) newRecords.append(",\n");
             }
 
-            appendToDataSql(path, newRecords.toString());
-            System.out.println("[SQL导出] 已追加 " + newBooks.size() + " 条图书到 book_data.sql");
+            appendToDataSql(path, "book", newRecords.toString());
+            System.out.println("[SQL导出] 已追加 " + newBooks.size() + " 条图书到 library_db.sql");
         } catch (IOException e) {
             System.err.println("[SQL导出] 追加图书失败: " + e.getMessage());
             e.printStackTrace();
         }
     }
 
-    // ========== 追加读者到 reader_data.sql ==========
+    // ========== 追加读者到 library_db.sql ==========
     public void appendReadersToSql(List<Reader> newReaders) {
         if (newReaders == null || newReaders.isEmpty()) return;
         try {
-            Path path = Paths.get(READER_SQL);
+            Path path = Paths.get(LIBRARY_SQL);
             Files.createDirectories(path.getParent());
 
             StringBuilder newRecords = new StringBuilder();
-            newRecords.append("    -- === Excel导入 (").append(newReaders.size()).append("条) ===\n");
+            newRecords.append("    -- === 新增读者 (").append(newReaders.size()).append("条) ===\n");
             for (int i = 0; i < newReaders.size(); i++) {
                 Reader r = newReaders.get(i);
                 newRecords.append("    ('").append(escapeSql(r.getReaderNo())).append("', '")
@@ -80,23 +78,23 @@ public class SqlExportUtil {
                 if (i < newReaders.size() - 1) newRecords.append(",\n");
             }
 
-            appendToDataSql(path, newRecords.toString());
-            System.out.println("[SQL导出] 已追加 " + newReaders.size() + " 条读者到 reader_data.sql");
+            appendToDataSql(path, "reader", newRecords.toString());
+            System.out.println("[SQL导出] 已追加 " + newReaders.size() + " 条读者到 library_db.sql");
         } catch (IOException e) {
             System.err.println("[SQL导出] 追加读者失败: " + e.getMessage());
             e.printStackTrace();
         }
     }
 
-    // ========== 追加借阅记录到 borrow_data.sql ==========
+    // ========== 追加借阅记录到 library_db.sql ==========
     public void appendBorrowsToSql(List<BorrowRecord> newBorrows) {
         if (newBorrows == null || newBorrows.isEmpty()) return;
         try {
-            Path path = Paths.get(BORROW_SQL);
+            Path path = Paths.get(LIBRARY_SQL);
             Files.createDirectories(path.getParent());
 
             StringBuilder newRecords = new StringBuilder();
-            newRecords.append("    -- === Excel导入 (").append(newBorrows.size()).append("条) ===\n");
+            newRecords.append("    -- === 新增借阅 (").append(newBorrows.size()).append("条) ===\n");
             for (int i = 0; i < newBorrows.size(); i++) {
                 BorrowRecord br = newBorrows.get(i);
                 newRecords.append("    (").append(br.getReaderId()).append(", ")
@@ -110,54 +108,64 @@ public class SqlExportUtil {
                 if (i < newBorrows.size() - 1) newRecords.append(",\n");
             }
 
-            appendToDataSql(path, newRecords.toString());
-            System.out.println("[SQL导出] 已追加 " + newBorrows.size() + " 条借阅到 borrow_data.sql");
+            appendToDataSql(path, "borrow_record", newRecords.toString());
+            System.out.println("[SQL导出] 已追加 " + newBorrows.size() + " 条借阅到 library_db.sql");
         } catch (IOException e) {
             System.err.println("[SQL导出] 追加借阅失败: " + e.getMessage());
             e.printStackTrace();
         }
     }
 
-    // ========== 核心方法：向数据SQL文件追加新记录 ==========
-    // 文件结构: INSERT INTO xxx (...) VALUES ... (old_values); [SET FOREIGN_KEY_CHECKS = 1;]
-    // 逻辑: 把结尾的分号改成逗号, 插入新记录, 最后加分号
-    private void appendToDataSql(Path path, String newRecords) throws IOException {
-        String content;
-
-        if (Files.exists(path)) {
-            // 读取现有文件
-            content = new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
-
-            // 找到最后的 SET FOREIGN_KEY_CHECKS = 1; 把它先剥离（如果有）
-            String fkTail = "";
-            int fkIdx = content.lastIndexOf("SET FOREIGN_KEY_CHECKS");
-            if (fkIdx > 0) {
-                fkTail = content.substring(fkIdx);
-                content = content.substring(0, fkIdx);
-            }
-
-            content = content.trim();
-
-            // 找到最后的分号（INSERT语句结束）
-            int lastSemi = content.lastIndexOf(';');
-            if (lastSemi > 0) {
-                // 把分号换成逗号，在后面添加新记录，再加分号
-                content = content.substring(0, lastSemi).trim() + ",\n" + newRecords + ";\n\n";
-            } else {
-                // 没有找到分号，直接追加
-                content = content + "\n" + newRecords + ";\n\n";
-            }
-
-            // 补回 SET FOREIGN_KEY_CHECKS = 1;
-            if (!fkTail.isEmpty()) {
-                content = content + fkTail.trim() + "\n";
-            } else {
-                content = content + "SET FOREIGN_KEY_CHECKS = 1;\n";
-            }
-        } else {
-            // 文件不存在，创建新的（使用默认结构）
-            content = buildNewDataFile(path.getFileName().toString(), newRecords);
+    // ========== 核心方法：向 library_db.sql 追加新记录 ==========
+    private void appendToDataSql(Path path, String tableName, String newRecords) throws IOException {
+        if (!Files.exists(path)) {
+            log.warn("[SQL同步] {} 不存在，跳过追加", path.getFileName());
+            return;
         }
+
+        String content = new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
+
+        String targetInsert = "INSERT INTO " + tableName;
+
+        int insertStart = content.indexOf(targetInsert);
+        if (insertStart < 0) {
+            log.warn("[SQL同步] 在 library_db.sql 中找不到 '{}' 段", targetInsert);
+            return;
+        }
+
+        int valuesPos = content.indexOf("VALUES", insertStart + targetInsert.length());
+        if (valuesPos < 0) {
+            log.warn("[SQL同步] 找不到 {} 段的 VALUES 关键字", targetInsert);
+            return;
+        }
+
+        int afterValues = valuesPos + "VALUES".length();
+
+        int nextFk = content.indexOf("SET FOREIGN_KEY_CHECKS", afterValues);
+        int nextInsert = content.indexOf("INSERT INTO", afterValues);
+        int nextComment = content.indexOf("\n--", afterValues);
+        int searchLimit = content.length();
+        if (nextFk > 0) searchLimit = Math.min(searchLimit, nextFk);
+        if (nextInsert > 0) searchLimit = Math.min(searchLimit, nextInsert);
+
+        String sectionContent = content.substring(afterValues, searchLimit);
+        int lastSemiInSection = sectionContent.lastIndexOf(';');
+
+        String newSectionContent;
+        if (lastSemiInSection < 0) {
+            String before = sectionContent.trim();
+            if (before.isEmpty() || before.replaceAll("\\s", "").startsWith("(")) {
+                newSectionContent = "\n" + newRecords + ";\n\n";
+            } else {
+                newSectionContent = ",\n" + newRecords + ";\n\n";
+            }
+            log.info("[SQL同步] {} 段无分号，直接追加数据", targetInsert);
+        } else {
+            String before = sectionContent.substring(0, lastSemiInSection).trim();
+            newSectionContent = before + ",\n" + newRecords + ";\n";
+        }
+
+        content = content.substring(0, afterValues) + " " + newSectionContent + content.substring(searchLimit);
 
         try (BufferedWriter writer = new BufferedWriter(
                 new OutputStreamWriter(new FileOutputStream(path.toFile()), StandardCharsets.UTF_8))) {
@@ -165,53 +173,33 @@ public class SqlExportUtil {
         }
     }
 
-    private String buildNewDataFile(String filename, String newRecords) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("-- ========================================\n");
-        sb.append("-- 自动生成的数据文件\n");
-        sb.append("-- ========================================\n\n");
-        sb.append("SET FOREIGN_KEY_CHECKS = 0;\n\n");
-
-        if (filename.contains("book")) {
-            sb.append("INSERT INTO book (isbn, book_name, author, publisher, publish_date, location, total_stock, available_stock, category, book_intro) VALUES\n");
-        } else if (filename.contains("reader")) {
-            sb.append("INSERT INTO reader (reader_no, reader_name, gender, college, major, class_name, identity_type, phone, password, status, create_time) VALUES\n");
-        } else {
-            sb.append("INSERT INTO borrow_record (reader_id, book_id, borrow_time, due_time, return_time, status, overdue_days, admin_id) VALUES\n");
-        }
-        sb.append(newRecords).append(";\n\n");
-        sb.append("SET FOREIGN_KEY_CHECKS = 1;\n");
-        return sb.toString();
-    }
-
-    // ========== 从 SQL 文件删除指定记录 ==========
+    // ========== 从 library_db.sql 删除指定记录 ==========
     public void removeFromDataSql(String sqlFileName, String matchValue) {
-        Path path = Paths.get(SQL_BASE_DIR + sqlFileName);
+        Path path = Paths.get(SQL_BASE_DIR + "library_db.sql");
         if (!Files.exists(path)) return;
         try {
             String content = new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
             String[] lines = content.split("\n");
             StringBuilder sb = new StringBuilder();
             int removed = 0;
-            boolean lastWasData = false;
             for (int i = 0; i < lines.length; i++) {
                 String line = lines[i];
                 boolean isDataLine = line.trim().startsWith("(") && !line.trim().startsWith("--");
                 if (isDataLine && line.contains(matchValue)) {
                     removed++;
-                    // 如果上一行是逗号结尾，需要去掉逗号
+                    // 如果上一行是逗号结尾，也需要处理逗号
                     if (sb.length() > 0) {
-                        String prevText = sb.toString();
-                        int lastNewline = prevText.lastIndexOf('\n');
-                        if (lastNewline > 0) {
-                            String lastLine = prevText.substring(lastNewline + 1);
+                        String text = sb.toString();
+                        int lastNL = text.lastIndexOf('\n');
+                        if (lastNL > 0) {
+                            String lastLine = text.substring(lastNL + 1);
                             if (lastLine.trim().endsWith(",")) {
-                                sb.setLength(lastNewline + 1);
+                                sb.setLength(lastNL + 1);
                                 sb.append(lastLine.trim().replaceAll(",\\s*$", "")).append("\n");
                             }
                         }
                     }
-                    continue; // 跳过此行
+                    continue;
                 }
                 sb.append(line).append("\n");
             }
@@ -220,7 +208,7 @@ public class SqlExportUtil {
                 writer.write(sb.toString());
             }
             if (removed > 0) {
-                log.info("[SQL同步] 从 {} 删除了 {} 条匹配 '{}' 的记录", sqlFileName, removed, matchValue);
+                log.info("[SQL同步] 从 library_db.sql 删除 {} 条匹配 '{}' 的记录", removed, matchValue);
             }
         } catch (IOException e) {
             log.warn("[SQL同步] 删除记录失败：{}", e.getMessage());
@@ -232,7 +220,8 @@ public class SqlExportUtil {
     // ========== 原全库导出方法（保留，用于特殊情况） ==========
     public void exportDatabaseToSql() {
         String sqlFilePath = "./src/main/resources/sql/library_db.sql";
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(sqlFilePath))) {
+        try (BufferedWriter writer = new BufferedWriter(
+                new OutputStreamWriter(new FileOutputStream(sqlFilePath), StandardCharsets.UTF_8))) {
             writer.write("-- ========================================\n");
             writer.write("-- 校园图书馆系统数据库初始化脚本\n");
             writer.write("-- 自动生成，请勿手动修改\n");
@@ -315,7 +304,7 @@ public class SqlExportUtil {
                 writer.write("INSERT INTO reader (reader_no, reader_name, gender, college, major, class_name, identity_type, phone, password, status, create_time) VALUES\n");
                 for (int i = 0; i < readers.size(); i++) {
                     Reader r = readers.get(i);
-                    writer.write("    ('" + escapeSql(r.getReaderNo()) + "', '" + escapeSql(r.getReaderName()) + "', '" + escapeSql(r.getGender()) + "', '" + escapeSql(r.getCollege()) + "', '" + escapeSql(r.getMajor()) + "', '" + escapeSql(r.getClassName()) + "', '" + escapeSql(r.getIdentityType()) + "', '" + escapeSql(r.getPhone()) + "', '" + escapeSql(r.getPassword()) + "', " + r.getStatus() + ", " + formatDateTime(r.getCreateTime()) + ")");
+                    writer.write("    ('" + escapeSql(r.getReaderNo()) + "', '" + escapeSql(r.getReaderName()) + "', '" + escapeSql(r.getGender()) + "', '" + escapeSql(r.getCollege()) + "', '" + escapeSql(r.getMajor()) + "', '" + escapeSql(r.getClassName()) + "', '" + escapeSql(r.getIdentityType()) + "', '" + escapeSql(r.getPhone()) + "', '" + escapeSql(r.getPassword()) + "', " + r.getStatus() + ", " + formatDate(r.getCreateTime()) + ")");
                     if (i < readers.size() - 1) {
                         writer.write(",\n");
                     } else {

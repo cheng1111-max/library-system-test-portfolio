@@ -247,7 +247,21 @@ function jumpToReaderPage(keyword) {
         axios[method](url, reader).then(res => {
             if (res.data && res.data.code === 200) {
                 closeModal();
-                loadReaders();
+                if (!reader.readerId && res.data.data && res.data.data.readerId) {
+                    // 新增成功，查询并跳转到新读者所在页
+                    var keyword = document.getElementById('keyword') ? document.getElementById('keyword').value : '';
+                    axios.get('/reader/readers/find-page', {
+                        params: { readerId: res.data.data.readerId, keyword: keyword, pageSize: 10 }
+                    }).then(function(pageRes) {
+                        if (pageRes.data.code === 200) {
+                            loadReaders(keyword, pageRes.data.data);
+                        } else {
+                            loadReaders(keyword, 1);
+                        }
+                    });
+                } else {
+                    loadReaders();
+                }
                 showSuccess(reader.readerId ? '修改成功' : '新增成功，默认密码123456');
             } else {
                 showError(res.data ? res.data.message : '保存失败');

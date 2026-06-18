@@ -15,4 +15,5 @@ public interface BookMapper {
     int batchInsert(List<Book> books);
     List<Book> selectPage(@Param("keyword") String keyword, @Param("offset") int offset, @Param("size") int size);
     int count(@Param("keyword") String keyword);
+    int countBeforeBookId(@Param("bookId") Integer bookId, @Param("keyword") String keyword);
 }

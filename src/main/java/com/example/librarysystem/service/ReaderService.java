@@ -12,4 +12,5 @@ public interface ReaderService {
     Result delete(Integer id);
     Result batchAdd(List<Reader> readers);
     Result page(String keyword, int pageNum, int pageSize);
+    Result findPage(Integer readerId, String keyword, int pageSize);
 }

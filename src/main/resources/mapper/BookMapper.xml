@@ -54,4 +54,14 @@
         </where>
     </select>
 
+    <select id="countBeforeBookId" parameterType="java.util.Map" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM book
+        <where>
+            book_id &lt;= #{bookId}
+            <if test="keyword != null and keyword != ''">
+                and (book_name like concat('%', #{keyword}, '%') or author like concat('%', #{keyword}, '%'))
+            </if>
+        </where>
+    </select>
+
 </mapper>

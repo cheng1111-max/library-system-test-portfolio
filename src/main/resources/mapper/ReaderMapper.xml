@@ -11,9 +11,9 @@
         select * from reader where reader_id = #{readerId}
     </select>
 
-    <insert id="insert" parameterType="com.example.librarysystem.entity.Reader">
-        insert into reader(reader_no, reader_name, gender, college, major, class_name, identity_type, phone, password, status)
-        values(#{readerNo}, #{readerName}, #{gender}, #{college}, #{major}, #{className}, #{identityType}, #{phone}, #{password}, #{status})
+    <insert id="insert" parameterType="com.example.librarysystem.entity.Reader" useGeneratedKeys="true" keyProperty="readerId">
+        insert into reader(reader_no, reader_name, gender, college, major, class_name, identity_type, phone, password, status, create_time)
+        values(#{readerNo}, #{readerName}, #{gender}, #{college}, #{major}, #{className}, #{identityType}, #{phone}, #{password}, #{status}, #{createTime})
     </insert>
 
     <update id="update" parameterType="com.example.librarysystem.entity.Reader">
@@ -26,11 +26,11 @@
         delete from reader where reader_id=#{readerId}
     </delete>
 
-    <insert id="batchInsert" parameterType="java.util.List">
-        insert into reader(reader_no, reader_name, gender, college, major, class_name, identity_type, phone, password, status)
+    <insert id="batchInsert" parameterType="java.util.List" useGeneratedKeys="true" keyProperty="readerId">
+        insert into reader(reader_no, reader_name, gender, college, major, class_name, identity_type, phone, password, status, create_time)
         values
         <foreach collection="list" item="reader" separator=",">
-            (#{reader.readerNo}, #{reader.readerName}, #{reader.gender}, #{reader.college}, #{reader.major}, #{reader.className}, #{reader.identityType}, #{reader.phone}, #{reader.password}, #{reader.status})
+            (#{reader.readerNo}, #{reader.readerName}, #{reader.gender}, #{reader.college}, #{reader.major}, #{reader.className}, #{reader.identityType}, #{reader.phone}, #{reader.password}, #{reader.status}, #{reader.createTime})
         </foreach>
     </insert>
 
@@ -48,6 +48,16 @@
     <select id="count" parameterType="java.lang.String" resultType="java.lang.Integer">
         select count(*) from reader
         <where>
+            <if test="keyword != null and keyword != ''">
+                and (reader_name like concat('%', #{keyword}, '%') or reader_no like concat('%', #{keyword}, '%'))
+            </if>
+        </where>
+    </select>
+
+    <select id="countBeforeReaderId" parameterType="java.util.Map" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM reader
+        <where>
+            reader_id &lt;= #{readerId}
             <if test="keyword != null and keyword != ''">
                 and (reader_name like concat('%', #{keyword}, '%') or reader_no like concat('%', #{keyword}, '%'))
             </if>

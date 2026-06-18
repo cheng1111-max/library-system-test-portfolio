@@ -73,7 +73,6 @@
         .pagination span { padding: 0 10px; color: #666; }
         .pagination input { width: 50px; padding: 8px; border: 1px solid #ddd; border-radius: 6px; text-align: center; }
 
-        /* 暗黑模式 */
         html[data-theme="dark"] body { background: #17191f !important; color: #e5e7eb !important; }
         html[data-theme="dark"] .content { background: #17191f !important; }
         html[data-theme="dark"] .card {
@@ -187,7 +186,6 @@
     </div>
 </div>
 
-<!-- 图书详情弹窗 -->
 <div id="bookDetailModal" class="modal">
     <div class="modal-content" style="max-width: 500px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
@@ -276,14 +274,6 @@ function clearSearch() {
     document.getElementById('keyword').value = '';
     loadBooks();
 }
-    // 分类名称映射
-function getCategoryName(categoryId) {
-    if (categoryId === 1) return '编程';
-    if (categoryId === 2) return '数据库';
-    if (categoryId === 3) return '文学';
-    return '-';
-}
-// 显示图书详情弹窗
 function showBookDetail(bookId) {
     axios.get('/admin/books/list').then(res => {
         if (res.data.code === 200) {
@@ -331,7 +321,6 @@ function showBookDetail(bookId) {
     });
 }
 
-// 关闭图书详情弹窗
 function closeBookDetailModal() {
     document.getElementById('bookDetailModal').style.display = 'none';
 }
@@ -347,14 +336,14 @@ function closeBookDetailModal() {
 
     function editBook(id) {
         axios.get('/admin/books/list').then(res => {
-            const b = res.data.data.find(x => x.bookId === id);  // ✅ 改为 bookId
+            const b = res.data.data.find(x => x.bookId === id);
             if(b) {
                 document.getElementById('modalTitle').innerText = '编辑图书';
-                document.getElementById('bookId').value = b.bookId;  // ✅ 改为 bookId
-                document.getElementById('bookName').value = b.bookName;  // ✅ 改为 bookName
+                document.getElementById('bookId').value = b.bookId;
+                document.getElementById('bookName').value = b.bookName;
                 document.getElementById('bookAuthor').value = b.author;
                 document.getElementById('bookPublisher').value = b.publisher || '';
-                document.getElementById('bookCategory').value = b.categoryId || '';
+                document.getElementById('bookCategory').value = b.category || '';
                 document.getElementById('bookIsbn').value = b.isbn || '';
                 document.getElementById('bookStock').value = b.availableStock || 1;
                 document.getElementById('modal').style.display = 'flex';
@@ -364,20 +353,33 @@ function closeBookDetailModal() {
 
     function saveBook() {
         let book = {
-            bookId: document.getElementById('bookId').value || null,  // ✅ 改为 bookId
-            bookName: document.getElementById('bookName').value,      // ✅ 改为 bookName
+            bookId: document.getElementById('bookId').value || null,
+            bookName: document.getElementById('bookName').value,
             author: document.getElementById('bookAuthor').value,
             publisher: document.getElementById('bookPublisher').value,
-            categoryId: document.getElementById('bookCategory').value, // ✅ 改为 categoryId
+            category: document.getElementById('bookCategory').value,
             isbn: document.getElementById('bookIsbn').value,
             availableStock: parseInt(document.getElementById('bookStock').value) || 1
         };
         if(!book.bookName || !book.author) return showWarning('请填写书名和作者');
         let url = book.bookId ? '/admin/books/update' : '/admin/books/add';
         let method = book.bookId ? 'put' : 'post';
-        axios[method](url, book).then(() => {
+        axios[method](url, book).then(function(res) {
             closeModal();
-            loadBooks();
+            if (!book.bookId && res && res.data && res.data.code === 200 && res.data.data && res.data.data.bookId) {
+                var keyword = document.getElementById('keyword') ? document.getElementById('keyword').value : '';
+                axios.get('/admin/books/find-page', {
+                    params: { bookId: res.data.data.bookId, keyword: keyword, pageSize: 10 }
+                }).then(function(pageRes) {
+                    if (pageRes.data.code === 200) {
+                        loadBooks(keyword, pageRes.data.data);
+                    } else {
+                        loadBooks(keyword, 1);
+                    }
+                });
+            } else {
+                loadBooks();
+            }
             showSuccess(book.bookId ? '修改成功' : '新增成功');
         });
     }
@@ -392,7 +394,6 @@ function closeBookDetailModal() {
 
     function closeModal() { document.getElementById('modal').style.display = 'none'; }
 
-    // 导入图书
     function importBooks(fileInput) {
         if (!fileInput.files || fileInput.files.length === 0) return;
 
@@ -409,7 +410,7 @@ function closeBookDetailModal() {
             } else {
                 showError(res.data.message || '导入失败');
             }
-            fileInput.value = ''; // 清空文件选择
+            fileInput.value = '';
         }).catch(err => {
             showError('导入失败：' + (err.response?.data?.message || err.message));
             fileInput.value = '';

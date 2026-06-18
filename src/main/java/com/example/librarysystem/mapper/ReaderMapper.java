@@ -15,4 +15,5 @@ public interface ReaderMapper {
     int batchInsert(List<Reader> readers);
     List<Reader> selectPage(@Param("keyword") String keyword, @Param("offset") int offset, @Param("size") int size);
     int count(@Param("keyword") String keyword);
+    int countBeforeReaderId(@Param("readerId") Integer readerId, @Param("keyword") String keyword);
 }

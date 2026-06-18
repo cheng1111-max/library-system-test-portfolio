@@ -135,6 +135,15 @@ public class ReaderController {
         return readerService.page(keyword, pageNum, pageSize);
     }
 
+    @GetMapping("/readers/find-page")
+    @ResponseBody
+    public Result findReaderPage(
+            @RequestParam Integer readerId,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return readerService.findPage(readerId, keyword, pageSize);
+    }
+
     @PostMapping("/add")
     @ResponseBody
     public Result addReader(@RequestBody Reader reader) {
@@ -148,7 +157,7 @@ public class ReaderController {
             reader.setPassword("123456");
             if (reader.getClassName() == null || reader.getClassName().isEmpty()) reader.setClassName("无");
             if (reader.getIdentityType() == null || reader.getIdentityType().isEmpty()) reader.setIdentityType("学生");
-            reader.setCreateTime(new java.util.Date());
+            reader.setCreateTime(parseRegisterDate(reader.getReaderNo()));
             dataService.addReader(reader);
             try {
                 sqlExportUtil.appendReadersToSql(java.util.Arrays.asList(reader));
@@ -438,6 +447,7 @@ public class ReaderController {
             log.info("读者导入格式判定：{}", isExportFormat ? "导出格式(有序号列)" : "普通导入格式");
 
             // 从第1行开始跳过表头
+            int skippedCount = 0;  // 记录跳过的重复数据数量
             for (int i = 1; i <= sheet.getLastRowNum(); i++) {
                 Row row = sheet.getRow(i);
                 if (row == null) continue;
@@ -454,6 +464,8 @@ public class ReaderController {
                 boolean exists = allExisting.stream()
                         .anyMatch(r -> readerNo.trim().equals(r.getReaderNo()));
                 if (exists) {
+                    skippedCount++;
+                    log.info("跳过重复读者：账号={}", readerNo.trim());
                     continue;
                 }
 
@@ -483,12 +495,15 @@ public class ReaderController {
                 }
 
                 reader.setPassword("123456");
-                reader.setCreateTime(new java.util.Date());
+                reader.setCreateTime(parseRegisterDate(reader.getReaderNo()));
                 readers.add(reader);
             }
 
             if (readers.isEmpty()) {
-                return Result.fail("文件中没有可导入的读者数据（或全部账号已存在）");
+                String msg = skippedCount > 0 
+                        ? "文件中所有读者账号都已存在（跳过 " + skippedCount + " 条重复数据）"
+                        : "文件中没有可导入的读者数据";
+                return Result.fail(msg);
             }
 
             // 批量插入
@@ -509,9 +524,13 @@ public class ReaderController {
                 count += batch.size();
             }
 
-            log.info("批量导入读者：共 {} 条", count);
+            log.info("批量导入读者：共 {} 条，跳过重复 {} 条", count, skippedCount);
             sqlExportUtil.appendReadersToSql(readers);
-            return Result.success("成功导入 " + count + " 位读者，已同步更新reader_data.sql");
+            String msg = "成功导入 " + count + " 位读者";
+            if (skippedCount > 0) {
+                msg += "（跳过 " + skippedCount + " 条重复数据）";
+            }
+            return Result.success(msg);
         } catch (Exception e) {
             log.error("导入读者失败", e);
             return Result.fail("导入失败：" + e.getMessage());
@@ -539,6 +558,22 @@ public class ReaderController {
                 }
             default:
                 return "";
+        }
+    }
+
+    private java.util.Date parseRegisterDate(String readerNo) {
+        if (readerNo == null || readerNo.length() < 4) {
+            return new java.util.Date();
+        }
+        try {
+            String yearStr = readerNo.substring(0, 4);
+            int year = Integer.parseInt(yearStr);
+            java.util.Calendar calendar = java.util.Calendar.getInstance();
+            calendar.set(year, 8, 1, 0, 0, 0);
+            calendar.set(java.util.Calendar.MILLISECOND, 0);
+            return calendar.getTime();
+        } catch (NumberFormatException e) {
+            return new java.util.Date();
         }
     }
 }

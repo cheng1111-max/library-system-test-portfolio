@@ -185,6 +185,8 @@ public class BookController {
         try (Workbook workbook = WorkbookFactory.create(file.getInputStream())) {
             Sheet sheet = workbook.getSheetAt(0);
             List<Book> books = new ArrayList<>();
+            List<Book> allExisting = dataService.getAllBooks();  // 获取现有图书用于重复检查
+            int skippedCount = 0;  // 记录跳过的重复数据数量
 
             // 从第1行开始跳过表头
             for (int i = 1; i <= sheet.getLastRowNum(); i++) {
@@ -238,11 +240,35 @@ public class BookController {
                     }
                 }
 
+                // ===== 重复检查：基于 ISBN 或 书名 =====
+                String isbn = book.getIsbn();
+                boolean isDuplicate = false;
+                if (isbn != null && !isbn.trim().isEmpty()) {
+                    // ISBN 不为空时，优先用 ISBN 检查（ISBN 是唯一键）
+                    isDuplicate = allExisting.stream()
+                            .anyMatch(b -> isbn.trim().equals(b.getIsbn()));
+                } else {
+                    // ISBN 为空时，用书名+作者组合检查
+                    String author = book.getAuthor() != null ? book.getAuthor().trim() : "";
+                    isDuplicate = allExisting.stream()
+                            .anyMatch(b -> bookName.trim().equals(b.getBookName()) 
+                                    && author.equals(b.getAuthor() != null ? b.getAuthor().trim() : ""));
+                }
+                
+                if (isDuplicate) {
+                    skippedCount++;
+                    log.info("跳过重复图书：书名={}, ISBN={}", bookName, isbn);
+                    continue;  // 跳过已存在的图书
+                }
+
                 books.add(book);
             }
 
             if (books.isEmpty()) {
-                return Result.fail("文件中没有可导入的图书数据");
+                String msg = skippedCount > 0 
+                        ? "文件中所有图书都已存在（跳过 " + skippedCount + " 条重复数据）"
+                        : "文件中没有可导入的图书数据";
+                return Result.fail(msg);
             }
 
             log.info("开始导入图书，共 {} 条数据", books.size());
@@ -289,13 +315,38 @@ public class BookController {
                 }
             }
 
-            log.info("批量导入图书完成，成功 {} 条", count);
+            log.info("批量导入图书完成，成功 {} 条，跳过重复 {} 条", count, skippedCount);
             sqlExportUtil.appendBooksToSql(books);
-            return Result.success("成功导入 " + count + " 本图书，已同步更新book_data.sql");
+            String msg = "成功导入 " + count + " 本图书";
+            if (skippedCount > 0) {
+                msg += "（跳过 " + skippedCount + " 条重复数据）";
+            }
+            return Result.success(msg);
         } catch (Exception e) {
             log.error("导入图书失败", e);
             return Result.fail("导入失败：" + e.getMessage());
         }
+    }
+
+    @GetMapping("/books/sync-sql")
+    @ResponseBody
+    public Result syncSql() {
+        try {
+            sqlExportUtil.exportDatabaseToSql();
+            return Result.success("数据库已同步到 library_db.sql");
+        } catch (Exception e) {
+            log.error("同步SQL文件失败", e);
+            return Result.fail("同步失败：" + e.getMessage());
+        }
+    }
+
+    @GetMapping("/books/find-page")
+    @ResponseBody
+    public Result findBookPage(
+            @RequestParam Integer bookId,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return dataService.getBookService().findPage(bookId, keyword, pageSize);
     }
 
     private int getStockValue(Cell cell) {

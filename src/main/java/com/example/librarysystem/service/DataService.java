@@ -70,6 +70,10 @@ public class DataService {
         return bookService;
     }
 
+    public ReaderService getReaderService() {
+        return readerService;
+    }
+
     // ========== 读者相关 ==========
     public List<Reader> getAllReaders() {
         Result<List<Reader>> result = readerService.list();

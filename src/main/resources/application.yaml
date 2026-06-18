@@ -14,10 +14,6 @@ spring:
       # 首次部署需要初始化数据时，可临时改为 always 并打开下面的注释
       # schema-locations:
       #   - classpath:sql/library_db.sql
-      # data-locations:
-      #   - classpath:sql/reader_data.sql
-      #   - classpath:sql/book_data.sql
-      #   - classpath:sql/borrow_data.sql
       continue-on-error: true
       separator: ;
       encoding: utf-8

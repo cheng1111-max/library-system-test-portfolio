@@ -85,4 +85,12 @@ public class ReaderServiceImpl implements ReaderService {
         PageResult<Reader> pageResult = PageResult.of(list, pageNum, pageSize, total);
         return Result.success(pageResult);
     }
+
+    @Override
+    public Result findPage(Integer readerId, String keyword, int pageSize) {
+        int rowNumber = readerMapper.countBeforeReaderId(readerId, keyword);
+        if (rowNumber <= 0) rowNumber = 1;
+        int pageNum = (rowNumber - 1) / pageSize + 1;
+        return Result.success(pageNum);
+    }
 }
