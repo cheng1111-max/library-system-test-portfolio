@@ -183,7 +183,9 @@ function loadRecords(keyword = '', pageNum = 1) {
                 row.insertCell(2).innerText = record.bookName || '-';
                 row.insertCell(3).innerText = formatDate(record.borrowTime);
 
-                var overdue = record.status === '借出中' && isOverdue(record.dueTime);
+                var isBorrowed = record.status === '借出中' || record.status === 'Borrowed' || record.status === 'borrowed';
+                var isReturned = record.status === '已归还' || record.status === 'Returned' || record.status === 'returned';
+                var overdue = isBorrowed && isOverdue(record.dueTime);
                 if (overdue) {
                     row.insertCell(4).innerHTML = '<span style="color:#f44336;">' + formatDate(record.dueTime) + '</span>';
                 } else {
@@ -191,16 +193,17 @@ function loadRecords(keyword = '', pageNum = 1) {
                 }
 
                 var statusClass = 'status-borrowed';
-                var statusText = record.status;
-                if (record.status === '已归还') {
+                var statusText = '借出中';
+                if (isReturned) {
                     statusClass = 'status-returned';
+                    statusText = '已归还';
                 } else if (overdue) {
                     statusClass = 'status-overdue';
                     statusText = '逾期';
                 }
                 row.insertCell(5).innerHTML = '<span class="status-badge ' + statusClass + '">' + statusText + '</span>';
 
-                if (record.status === '借出中') {
+                if (isBorrowed) {
                     row.insertCell(6).innerHTML = '<button class="btn btn-warning" onclick="renewBook(' + record.borrowId + ')">续借</button> <button class="btn btn-success" onclick="returnBook(' + record.borrowId + ')">还书</button>';
                 } else {
                     row.insertCell(6).innerHTML = '-';
