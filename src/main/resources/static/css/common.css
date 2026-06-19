@@ -1130,11 +1130,54 @@ td:nth-child(6) {
 }
 
 [data-theme="dark"] .status-badge.status-active {
-    background: #2e7d32 !important;
-    color: #a5d6a7 !important;
+    background:  #34D399 !important;
+    color: #17191F !important;
 }
 
 [data-theme="dark"] .status-badge.status-disabled {
-    background: #c62828 !important;
-    color: #ef9a9a !important;
+    background: #F87171 !important;
+    color: #17191F !important;
+}
+
+/* ========== 暗色模式：借阅记录状态标签 ========== */
+
+/* 已归还 - 绿色背景 */
+[data-theme="dark"] .status-returned,
+[data-theme="dark"] .status-badge.status-returned {
+    background: #34d399 !important;
+    color: #17191f !important;
+}
+
+/* 借出中 - 橙色背景 */
+[data-theme="dark"] .status-borrowed,
+[data-theme="dark"] .status-badge.status-borrowed {
+    background: #f59e0b !important;
+    color: #17191f !important;
+}
+
+/* 逾期 - 红色背景 */
+[data-theme="dark"] .status-overdue,
+[data-theme="dark"] .status-badge.status-overdue {
+    background: #F87171 !important;
+    color: #17191f !important;
+}
+
+/* ========== 暗色模式：个人信息标签页 ========== */
+[data-theme="dark"] .tab,
+[data-theme="dark"] .tab-btn,
+[data-theme="dark"] .tab-item {
+    color: #ffffff !important;
+    background: transparent !important;
+}
+
+[data-theme="dark"] .tab.active,
+[data-theme="dark"] .tab-btn.active,
+[data-theme="dark"] .tab-item.active {
+    color: #818cf8 !important;
+    border-bottom-color: #818cf8 !important;
+}
+
+[data-theme="dark"] .tab:hover,
+[data-theme="dark"] .tab-btn:hover {
+    color: #e0e0e0 !important;
 }
