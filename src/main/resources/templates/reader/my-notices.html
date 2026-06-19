@@ -167,6 +167,10 @@
     function getTypeClass(type) {
         if (type === '还书通知') return 'type-return';
         if (type === '逾期提醒') return 'type-overdue';
+         if (type === 'REMINDER') return 'type-overdue';
+       if (type === 'SUCCESS') return 'type-success';  // 改为 type-success
+       if (type === 'INFO') return 'type-info';
+       if (type === 'WARNING') return 'type-warning';
         return 'type-remind';
     }
 

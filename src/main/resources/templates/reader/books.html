@@ -48,6 +48,14 @@
         .pagination span { padding: 0 10px; color: #666; }
         .pagination input { width: 50px; padding: 8px; border: 1px solid #ddd; border-radius: 6px; text-align: center; }
 
+        /* ========== 弹窗样式 ========== */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: white; padding: 25px; border-radius: 16px; width: 450px; max-width: 90%; max-height: 80vh; overflow-y: auto; }
+        .modal-content .info-row { display: flex; padding: 10px 0; border-bottom: 1px solid #eee; }
+        .modal-content .info-row:last-child { border-bottom: none; }
+        .modal-content .info-label { width: 80px; font-weight: 500; color: #666; }
+        .modal-content .info-value { flex: 1; color: #333; }
+
         /* ========== 深色模式 ========== */
         [data-theme="dark"] body {
             background: #17191f !important;
@@ -124,7 +132,6 @@
             color: #ffffff !important;
             border-color: #374151 !important;
         }
-        /* 暗黑模式 */
         html[data-theme="dark"] body { background: #17191f !important; color: #e5e7eb !important; }
         html[data-theme="dark"] .content { background: #17191f !important; }
         html[data-theme="dark"] .sidebar {
@@ -228,11 +235,36 @@
         }
         html[data-theme="dark"] .form-group label { color: #d1d5db !important; }
         html[data-theme="dark"] .book-name, html[data-theme="dark"] .author-name { color: #ffffff !important; }
+
+        /* 弹窗暗色模式 */
+        [data-theme="dark"] #bookDetailModal .modal-content {
+            background: #1c1e25 !important;
+            color: #e5e7eb !important;
+            border: 1px solid #2d313e !important;
+        }
+        [data-theme="dark"] #bookDetailModal .modal-content h3 {
+            color: #ffffff !important;
+        }
+        [data-theme="dark"] #bookDetailModal .modal-content h3 i {
+            color: #818cf8 !important;
+        }
+        [data-theme="dark"] #bookDetailModal .info-row {
+            border-bottom-color: #2d313e !important;
+        }
+        [data-theme="dark"] #bookDetailModal .info-label {
+            color: #9ca3af !important;
+        }
+        [data-theme="dark"] #bookDetailModal .info-value {
+            color: #ffffff !important;
+        }
+        [data-theme="dark"] #bookDetailModal .modal-content .status-badge {
+            color: #17191f !important;
+        }
     </style>
 </head>
 <body>
 <div class="header"><div style="display: flex; align-items: center;"><button class="menu-toggle" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button><h1><i class="fas fa-search"></i> 图书查询</h1></div><div>  <button class="theme-toggle-btn" onclick="toggleDarkMode()"><i class="fas fa-moon"></i></button>
-        <a href="/reader/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i> 退出</a></div></div>
+    <a href="/reader/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i> 退出</a></div></div>
 <div class="sidebar-overlay" onclick="closeSidebar()"></div>
 <div class="sidebar" id="sidebar"><ul><li><a href="/reader/index"><i class="fas fa-home"></i> 首页</a></li><li><a href="/reader/books" class="active"><i class="fas fa-search"></i> 图书查询</a></li><li><a href="/reader/my-borrows"><i class="fas fa-list-alt"></i> 我的借阅</a></li><li><a href="/reader/profile"><i class="fas fa-user"></i> 个人信息</a></li><li><a href="/reader/my-notices"><i class="fas fa-bell"></i> 我的通知</a></li><li><a href="/reader/notices"><i class="fas fa-bullhorn"></i> 系统公告</a></li></ul></div>
 <div class="content"><div class="card"><h2><i class="fas fa-book-open"></i> 图书查询</h2>
@@ -241,6 +273,21 @@
         <button class="btn btn-secondary" onclick="clearSearch()"><i class="fas fa-times"></i> 清空</button>
     </div>
     <div class="table-wrapper"><table id="bookTable"><thead><tr><th>书名</th><th>作者</th><th>出版社</th><th>分类</th><th>状态</th></tr></thead><tbody id="bookTableBody"></tbody></table><div id="bookPagination" class="pagination"></div></div></div></div>
+
+<!-- 图书详情弹窗 -->
+<div id="bookDetailModal" class="modal">
+    <div class="modal-content">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <h3 style="margin:0;"><i class="fas fa-book"></i> 图书详情</h3>
+            <span onclick="closeBookDetailModal()" style="cursor:pointer; font-size:24px; color:#999;">&times;</span>
+        </div>
+        <div id="bookDetailContent">
+            <p>加载中...</p>
+        </div>
+        <button class="btn btn-primary" onclick="closeBookDetailModal()" style="margin-top:15px;">关闭</button>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 <script src="/js/common.js"></script>
 <script>
@@ -249,6 +296,7 @@
 
 var bookCurrentPage = 1;
 var bookTotalPages = 1;
+var currentBooksData = [];
 
 function loadBooks(keyword = '', pageNum = 1) {
     let url = `/reader/books/list?pageNum=${pageNum}&pageSize=10`;
@@ -261,6 +309,9 @@ function loadBooks(keyword = '', pageNum = 1) {
         const data = res.data.data;
         const books = data.list;
 
+        // 保存当前数据供弹窗使用
+        currentBooksData = books;
+
         if (books.length === 0) {
             tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 40px; color: #999;"><i class="fas fa-inbox"></i> 暂无图书数据</td></tr>';
             document.getElementById('bookPagination').innerHTML = '';
@@ -272,7 +323,7 @@ function loadBooks(keyword = '', pageNum = 1) {
 
         books.forEach(book => {
             const row = tbody.insertRow();
-            row.insertCell(0).innerHTML = `<a href="/reader/book/${book.bookId}" class="book-link"><i class="fas fa-book"></i> ${book.bookName}</a>`;
+            row.insertCell(0).innerHTML = `<a href="javascript:void(0)" onclick="showBookDetail(${book.bookId})" class="book-link"><i class="fas fa-book"></i> ${book.bookName}</a>`;
             row.insertCell(1).innerHTML = `<i class="fas fa-user-edit"></i> ${book.author}`;
             row.insertCell(2).innerText = book.publisher || '-';
             row.insertCell(3).innerText = book.category || '-';
@@ -311,12 +362,89 @@ function jumpToReaderBookPage(keyword) {
     loadBooks(keyword, pageNum);
 }
 
-    function searchBooks() { loadBooks(document.getElementById('keyword').value, 1); }
-    function clearSearch() {
+function searchBooks() { loadBooks(document.getElementById('keyword').value, 1); }
+
+function clearSearch() {
     document.getElementById('keyword').value = '';
     loadBooks('', 1);
 }
-    loadBooks();
+
+// ========== 图书详情弹窗 ==========
+function showBookDetail(bookId) {
+    // 先从当前列表数据中查找
+    var book = currentBooksData.find(function(b) { return b.bookId === bookId; });
+
+    if (book) {
+        renderBookDetail(book);
+        document.getElementById('bookDetailModal').style.display = 'flex';
+    } else {
+        // 如果当前列表没有，从后端获取所有数据
+        axios.get('/reader/books/list?pageNum=1&pageSize=1000').then(function(res) {
+            if (res.data.code === 200) {
+                var allBooks = res.data.data.list || [];
+                var found = allBooks.find(function(b) { return b.bookId === bookId; });
+                if (found) {
+                    renderBookDetail(found);
+                    document.getElementById('bookDetailModal').style.display = 'flex';
+                } else {
+                    showWarning('未找到图书信息');
+                }
+            } else {
+                showWarning('未找到图书信息');
+            }
+        }).catch(function(err) {
+            console.error('获取图书详情失败:', err);
+            showWarning('获取图书详情失败');
+        });
+    }
+}
+
+function renderBookDetail(book) {
+    var content = `
+        <div class="info-row">
+            <div class="info-label">书名：</div>
+            <div class="info-value">${book.bookName}</div>
+        </div>
+        <div class="info-row">
+            <div class="info-label">作者：</div>
+            <div class="info-value">${book.author}</div>
+        </div>
+        <div class="info-row">
+            <div class="info-label">出版社：</div>
+            <div class="info-value">${book.publisher || '-'}</div>
+        </div>
+        <div class="info-row">
+            <div class="info-label">分类：</div>
+            <div class="info-value">${book.category || '-'}</div>
+        </div>
+        <div class="info-row">
+            <div class="info-label">ISBN：</div>
+            <div class="info-value">${book.isbn || '-'}</div>
+        </div>
+        <div class="info-row">
+            <div class="info-label">库存：</div>
+            <div class="info-value">${book.availableStock || 0} 本</div>
+        </div>
+        <div class="info-row">
+            <div class="info-label">状态：</div>
+            <div class="info-value"><span class="status-badge ${book.status === '可借' ? 'status-available' : 'status-borrowed'}">${book.status}</span></div>
+        </div>
+    `;
+    document.getElementById('bookDetailContent').innerHTML = content;
+}
+
+function closeBookDetailModal() {
+    document.getElementById('bookDetailModal').style.display = 'none';
+}
+
+// 点击弹窗外部关闭
+document.getElementById('bookDetailModal').addEventListener('click', function(e) {
+    if (e.target === this) {
+        closeBookDetailModal();
+    }
+});
+
+loadBooks();
 </script>
 </body>
 </html>

@@ -289,14 +289,21 @@ public class ReaderController {
             return Result.fail("请先登录");
         }
 
-        // 只允许修改姓名、电话（没有 email 字段）
-        sessionReader.setReaderName(updatedReader.getReaderName());
-        sessionReader.setPhone(updatedReader.getPhone());
+        // ✅ 从数据库重新获取完整信息（包含密码）
+        Reader realReader = dataService.getReaderById(sessionReader.getReaderId());
+        if (realReader == null) {
+            return Result.fail("用户不存在");
+        }
 
-        dataService.updateReader(sessionReader);
-        session.setAttribute("reader", sessionReader);
+        // ✅ 只修改手机号（保留密码和其他所有字段）
+        if (updatedReader.getPhone() != null && !updatedReader.getPhone().isEmpty()) {
+            realReader.setPhone(updatedReader.getPhone());
+        }
 
-        log.info("读者{}修改了个人信息", sessionReader.getReaderNo());
+        dataService.updateReader(realReader);
+        session.setAttribute("reader", realReader);
+
+        log.info("读者{}修改了个人信息", realReader.getReaderNo());
         return Result.success("修改成功");
     }
 

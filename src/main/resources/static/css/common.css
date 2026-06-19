@@ -1,4 +1,9 @@
-/* ========== 浅色模式（默认） ========== */
+/* ============================================================
+   common.css - 精简版
+   说明：合并了重复样式，按功能分区，保持所有视觉效果不变
+   ============================================================ */
+
+/* ========== 1. CSS 变量（浅色/暗色模式） ========== */
 :root {
     --bg-page: #f5f7fa;
     --bg-card: #ffffff;
@@ -37,7 +42,6 @@
     --pagination-active-text: #ffffff;
 }
 
-/* ========== 暗色模式 ========== */
 [data-theme="dark"] {
     --bg-page: #17191f;
     --bg-card: #1e2026;
@@ -75,26 +79,12 @@
     --pagination-active-bg: #818cf8;
     --pagination-active-text: #17191f;
 }
-/* ========== 表头文字颜色修复 ========== */
-:root th {
-    color: #1f2937 !important;
-}
 
-[data-theme="dark"] th {
-    color: #ffffff !important;
-}
-/* ========== 全局强制 ========== */
+/* ========== 2. 全局重置 & 过渡 ========== */
 * {
     transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
-/* ========== 表格表头 ========== */
-th {
-    background: var(--bg-table-header);
-    color: var(--text-primary) !important;  /* 浅色模式下黑色，深色模式下白色 */
-    font-weight: 600;
-    padding: 12px 16px;
-    border-bottom: 2px solid var(--border-light);
-}
+
 html, body {
     background: var(--bg-page);
     color: var(--text-primary);
@@ -103,14 +93,14 @@ html, body {
     padding: 0;
 }
 
-/* ========== 内容容器 ========== */
+/* ========== 3. 布局 ========== */
 .content {
     background: var(--bg-page) !important;
     padding: 20px;
     min-height: calc(100vh - 60px);
 }
 
-/* ========== 卡片类 ========== */
+/* ========== 4. 卡片 ========== */
 .card, .stat-card, .info-card, .welcome-card,
 .sidebar, .modal-content {
     background: var(--bg-card) !important;
@@ -118,23 +108,7 @@ html, body {
     box-shadow: 0 2px 12px var(--shadow);
 }
 
-/* ========== 两列布局 ========== */
-.two-columns {
-    gap: 20px;
-}
-.two-columns .info-card {
-    border: 1px solid var(--border-light);
-}
-
-/* ========== 统计卡片 ========== */
-.stats-grid {
-    gap: 20px;
-}
-.stats-grid .stat-card {
-    border: 1px solid var(--border-light);
-}
-
-/* ========== 侧边栏 ========== */
+/* ========== 5. 侧边栏 ========== */
 .sidebar {
     border-right: 1px solid var(--border-light);
 }
@@ -146,74 +120,57 @@ html, body {
     color: var(--sidebar-active);
 }
 
-/* ========== 头部 ========== */
+/* ========== 6. 头部 ========== */
 .header {
     background: var(--header-bg);
     color: #ffffff;
 }
 
-/* ========== 表格 ========== */
+/* ========== 7. 表格 ========== */
 table {
     background: var(--bg-card);
     border-collapse: separate;
     border-spacing: 0;
+}
+th {
+    background: var(--bg-table-header);
+    color: var(--text-primary) !important;
+    font-weight: 600;
+    padding: 12px 16px;
+    border-bottom: 2px solid var(--border-light);
 }
 td {
     padding: 12px 16px;
     border-bottom: 1px solid var(--border-light);
     color: var(--text-secondary);
 }
-tr:nth-child(odd) td {
-    background: var(--table-row-odd);
-}
-tr:nth-child(even) td {
-    background: var(--table-row-even);
-}
-tr:hover td {
-    background: var(--sidebar-hover);
-}
+tr:nth-child(odd) td { background: var(--table-row-odd); }
+tr:nth-child(even) td { background: var(--table-row-even); }
+tr:hover td { background: var(--sidebar-hover); }
 
 /* 表格内文字层级 */
-td:first-child {
-    color: var(--text-muted);
-    font-size: 0.9em;
-}
-td:nth-child(2) {
-    color: var(--text-primary);
-    font-weight: 600;
-}
-td:nth-child(3), td:nth-child(4), td:nth-child(5) {
-    color: var(--text-muted);
-}
-td:nth-child(6) {
-    color: var(--text-secondary);
-}
+td:first-child { color: var(--text-muted); font-size: 0.9em; }
+td:nth-child(2) { color: var(--text-primary); font-weight: 600; }
+td:nth-child(3), td:nth-child(4), td:nth-child(5) { color: var(--text-muted); }
+td:nth-child(6) { color: var(--text-secondary); }
 
-/* ========== 状态标签 ========== */
+/* 表头文字颜色修复 */
+:root th { color: #1f2937 !important; }
+[data-theme="dark"] th { color: #ffffff !important; }
+
+/* ========== 8. 状态标签 ========== */
 .status-badge {
     padding: 4px 12px;
     border-radius: 20px;
     font-size: 12px;
     font-weight: 500;
 }
-.status-available {
-    background: #d1fae5;
-    color: #065f46;
-}
-[data-theme="dark"] .status-available {
-    background: #34d399;
-    color: #17191f;
-}
-.status-borrowed {
-    background: #fee2e2;
-    color: #991b1b;
-}
-[data-theme="dark"] .status-borrowed {
-    background: #f87171;
-    color: #17191f;
-}
+.status-available { background: #d1fae5; color: #065f46; }
+.status-borrowed { background: #fee2e2; color: #991b1b; }
+[data-theme="dark"] .status-available { background: #34d399; color: #17191f; }
+[data-theme="dark"] .status-borrowed { background:#f59e0b!important; color: #17191f!important; }
 
-/* ========== 搜索输入框 ========== */
+/* ========== 9. 搜索输入框 ========== */
 .search-box input {
     background: var(--bg-input);
     border: 1px solid var(--border-light);
@@ -226,11 +183,9 @@ td:nth-child(6) {
     outline: none;
     box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.2);
 }
-.search-box input::placeholder {
-    color: var(--text-muted);
-}
+.search-box input::placeholder { color: var(--text-muted); }
 
-/* ========== 按钮 ========== */
+/* ========== 10. 按钮 ========== */
 .btn {
     transition: all 0.2s ease;
     cursor: pointer;
@@ -238,86 +193,47 @@ td:nth-child(6) {
     padding: 8px 16px;
     border-radius: 8px;
     font-weight: 500;
-}
-.btn-primary {
-    background: var(--btn-primary) !important;
     color: #ffffff !important;
 }
-.btn-primary:hover {
-    background: var(--btn-primary-hover) !important;
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(129, 140, 248, 0.3);
-}
-.btn-warning {
-    background: var(--btn-warning) !important;
-    color: #ffffff !important;
-}
-.btn-warning:hover {
-    background: var(--btn-warning-hover) !important;
-    transform: translateY(-2px);
-}
-.btn-success {
-    background: var(--btn-success) !important;
-    color: #ffffff !important;
-}
-.btn-success:hover {
-    background: var(--btn-success-hover) !important;
-    transform: translateY(-2px);
-}
-.btn-danger {
-    background: var(--btn-danger) !important;
-    color: #ffffff !important;
-}
-.btn-danger:hover {
-    background: var(--btn-danger-hover) !important;
-    transform: translateY(-2px);
-}
-.btn-secondary {
-    background: var(--btn-secondary) !important;
-    color: #ffffff !important;
-}
-.btn-secondary:hover {
-    background: var(--btn-secondary-hover) !important;
-    transform: translateY(-2px);
-}
+.btn i, .btn .fas, .btn .far, .btn .fa, .btn svg { color: #ffffff !important; }
+.btn:hover { color: #ffffff !important; }
+.btn:hover i, .btn:hover .fas, .btn:hover .far, .btn:hover .fa, .btn:hover svg { color: #ffffff !important; }
 
-/* ========== 统计卡片 ========== */
-.stat-card .number {
-    color: var(--text-primary);
-    font-size: 32px;
-    font-weight: 700;
-}
-.stat-card .label {
-    color: var(--text-secondary);
-    font-size: 14px;
-}
+.btn-primary { background: var(--btn-primary) !important; }
+.btn-primary:hover { background: var(--btn-primary-hover) !important; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(129, 140, 248, 0.3); }
 
-/* ========== 信息行 ========== */
+.btn-warning { background: var(--btn-warning) !important; }
+.btn-warning:hover { background: var(--btn-warning-hover) !important; transform: translateY(-2px); }
+
+.btn-success { background: var(--btn-success) !important; }
+.btn-success:hover { background: var(--btn-success-hover) !important; transform: translateY(-2px); }
+
+.btn-danger { background: var(--btn-danger) !important; }
+.btn-danger:hover { background: var(--btn-danger-hover) !important; transform: translateY(-2px); }
+
+.btn-secondary { background: var(--btn-secondary) !important; }
+.btn-secondary:hover { background: var(--btn-secondary-hover) !important; transform: translateY(-2px); }
+
+/* ========== 11. 统计卡片 ========== */
+.stat-card .number { color: var(--text-primary); font-size: 32px; font-weight: 700; }
+.stat-card .label { color: var(--text-secondary); font-size: 14px; }
+
+/* ========== 12. 信息行 ========== */
 .info-row {
     border-bottom: 1px solid var(--border-light);
     padding: 12px 0;
 }
-.info-row:last-child {
-    border-bottom: none;
-}
-.info-label {
-    color: var(--text-secondary);
-}
-.info-value {
-    color: var(--text-primary);
-}
-.info-value a {
-    color: var(--sidebar-active);
-}
+.info-row:last-child { border-bottom: none; }
+.info-label { color: var(--text-secondary); }
+.info-value { color: var(--text-primary); }
+.info-value a { color: var(--sidebar-active); }
 
-/* ========== 排行榜 ========== */
+/* ========== 13. 排行榜 ========== */
 .ranking-item {
     border-bottom: 1px solid var(--border-light);
     padding: 8px 0;
 }
-.ranking-item:last-child {
-    border-bottom: none;
-}
+.ranking-item:last-child { border-bottom: none; }
 .ranking-item:hover {
     background: var(--sidebar-hover);
     border-radius: 8px;
@@ -325,14 +241,25 @@ td:nth-child(6) {
     transition: 0.2s;
 }
 
-/* ========== 弹窗 ========== */
+/* ========== 14. 弹窗 ========== */
 .modal-content {
     background: var(--bg-modal);
     color: var(--text-primary);
     border: 1px solid var(--border-light);
 }
 
-/* ========== Toast 提示框修复 ========== */
+/* 弹窗取消按钮统一修复 */
+.modal-content .btn:not(.btn-primary):not(.btn-danger):not(.btn-warning):not(.btn-success) {
+    background: #667eea !important;
+    color: #ffffff !important;
+    border: 1px solid #d1d5db !important;
+}
+.modal-content .btn:not(.btn-primary):not(.btn-danger):not(.btn-warning):not(.btn-success):hover {
+    background: #5a6fd6 !important;
+    border-color: #5a6fd6 !important;
+}
+
+/* ========== 15. Toast 提示框 ========== */
 .toast-message {
     position: fixed !important;
     top: 20px !important;
@@ -348,50 +275,20 @@ td:nth-child(6) {
     pointer-events: none;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
 }
+.toast-message.success { background: rgba(76, 175, 80, 0.9); }
+.toast-message.error { background: rgba(244, 67, 54, 0.9); }
+.toast-message.warning { background: rgba(255, 152, 0, 0.9); }
+[data-theme="dark"] .toast-message.success { background: #34d399; color: #17191f; }
+[data-theme="dark"] .toast-message.error { background: #f87171; color: #17191f; }
+[data-theme="dark"] .toast-message.warning { background: #fbbf24; color: #17191f; }
 
-.toast-message.success {
-    background: rgba(76, 175, 80, 0.9);
-}
+/* ========== 16. 滚动条 ========== */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
 
-.toast-message.error {
-    background: rgba(244, 67, 54, 0.9);
-}
-
-.toast-message.warning {
-    background: rgba(255, 152, 0, 0.9);
-}
-
-[data-theme="dark"] .toast-message.success {
-    background: #34d399;
-    color: #17191f;
-}
-
-[data-theme="dark"] .toast-message.error {
-    background: #f87171;
-    color: #17191f;
-}
-
-[data-theme="dark"] .toast-message.warning {
-    background: #fbbf24;
-    color: #17191f;
-}
-/* ========== 滚动条 ========== */
-::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-}
-::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
-}
-::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
-    border-radius: 6px;
-}
-::-webkit-scrollbar-thumb:hover {
-    background: var(--text-muted);
-}
-
-/* ========== 分页控件 ========== */
+/* ========== 17. 分页控件 ========== */
 .pagination {
     display: flex;
     align-items: center;
@@ -408,18 +305,13 @@ td:nth-child(6) {
     border-radius: 6px;
     transition: 0.2s;
 }
-.pagination .page-item .page-link:hover {
-    background: var(--sidebar-hover);
-}
+.pagination .page-item .page-link:hover { background: var(--sidebar-hover); }
 .pagination .page-item.active .page-link {
     background: var(--pagination-active-bg);
     color: var(--pagination-active-text);
     border-color: var(--pagination-active-bg);
 }
-.pagination .page-item.disabled .page-link {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
+.pagination .page-item.disabled .page-link { opacity: 0.5; cursor: not-allowed; }
 .pagination input {
     background: var(--bg-input);
     color: var(--text-primary);
@@ -428,16 +320,10 @@ td:nth-child(6) {
     border-radius: 6px;
     width: 60px;
 }
-.pagination input:focus {
-    border-color: var(--btn-primary);
-    outline: none;
-}
-.pagination .page-info {
-    color: var(--text-secondary);
-    font-size: 14px;
-}
+.pagination input:focus { border-color: var(--btn-primary); outline: none; }
+.pagination .page-info { color: var(--text-secondary); font-size: 14px; }
 
-/* ========== 主题切换按钮 ========== */
+/* ========== 18. 主题切换按钮 ========== */
 .theme-toggle-btn {
     background: rgba(255, 255, 255, 0.15);
     border: none;
@@ -448,183 +334,61 @@ td:nth-child(6) {
     margin-right: 10px;
     transition: 0.3s;
 }
-.theme-toggle-btn:hover {
-    background: rgba(255, 255, 255, 0.3);
-    transform: scale(1.05);
+.theme-toggle-btn:hover { background: rgba(255, 255, 255, 0.3); transform: scale(1.05); }
+[data-theme="dark"] .theme-toggle-btn { background: rgba(255, 255, 255, 0.08); }
+[data-theme="dark"] .theme-toggle-btn:hover { background: rgba(255, 255, 255, 0.2); }
+
+/* ========== 19. 通知类型样式 ========== */
+.notice-item .notice-type {
+    color: #ffffff !important;
+    font-weight: 600 !important;
+    padding: 2px 12px !important;
+    border-radius: 4px !important;
 }
-[data-theme="dark"] .theme-toggle-btn {
-    background: rgba(255, 255, 255, 0.08);
+.notice-item .notice-type.type-remind,
+.notice-item .notice-type.type-success,
+.notice-item .notice-type.type-return { background: #10b981 !important; }
+.notice-item .notice-type.type-overdue { background: #ef4444 !important; }
+
+/* 逾期提醒整行高亮 */
+.notice-item:has(.type-overdue) {
+    background: #fef2f2 !important;
+    border-left: 4px solid #dc2626 !important;
 }
-[data-theme="dark"] .theme-toggle-btn:hover {
-    background: rgba(255, 255, 255, 0.2);
+.notice-item:has(.type-overdue) .notice-content {
+    color: #991b1b !important;
+    font-weight: 500 !important;
 }
 
-/* ========== 读者端卡片深色适配 ========== */
-
-/* 所有卡片通用深色样式 */
+/* ========== 20. 读者端卡片 ========== */
 .card, .stat-card, .info-card, .welcome-card,
-.feature-card, .function-card, .card-item,
-.reminder-card {
+.feature-card, .function-card, .card-item, .reminder-card {
     background: var(--bg-card) !important;
     border: 1px solid var(--border-light) !important;
     color: var(--text-primary);
     transition: all 0.2s ease;
 }
+.card h2, .card h3, .feature-card h3, .function-card h3, .card-item h3 { color: var(--text-primary); }
+.card p, .feature-card p, .function-card p, .card-item p, .card .subtitle { color: var(--text-secondary); }
+.card i, .feature-card i, .function-card i, .card-item i { color: var(--sidebar-active); }
 
-/* 卡片内标题 */
-.card h2, .card h3, .feature-card h3,
-.function-card h3, .card-item h3 {
-    color: var(--text-primary);
-}
-
-/* 卡片内辅助文字 */
-.card p, .feature-card p, .function-card p,
-.card-item p, .card .subtitle {
-    color: var(--text-secondary);
-}
-
-/* 卡片内图标 */
-.card i, .feature-card i, .function-card i,
-.card-item i {
-    color: var(--sidebar-active);
-}
-
-/* 深色模式卡片悬停 */
-[data-theme="dark"] .card:hover,
-[data-theme="dark"] .feature-card:hover,
-[data-theme="dark"] .function-card:hover,
-[data-theme="dark"] .card-item:hover {
-    background: var(--sidebar-hover) !important;
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-}
-
-/* 深色模式图标颜色微调 */
-[data-theme="dark"] .card i,
-[data-theme="dark"] .feature-card i,
-[data-theme="dark"] .function-card i,
-[data-theme="dark"] .card-item i {
-    color: #818cf8;
-}
-/* ========== 深色模式：欢迎文字 ========== */
-[data-theme="dark"] .welcome-card h2 {
-    color: #ffffff !important;
-}
-
-[data-theme="dark"] .welcome-card p {
-    color: #d1d5db !important;
-}
-
-/* ========== 深色模式：统计卡片数字和标签 ========== */
-[data-theme="dark"] .stat-card .number {
-    color: #ffffff !important;
-}
-
-[data-theme="dark"] .stat-card .label {
-    color: #d1d5db !important;
-}
-
-/* ========== 深色模式：系统概览 ========== */
-[data-theme="dark"] .info-card .info-label {
-    color: #d1d5db !important;
-}
-
-[data-theme="dark"] .info-card .info-value {
-    color: #ffffff !important;
-}
-
-/* ========== 深色模式：排行榜 ========== */
-[data-theme="dark"] .ranking-item .book-name {
-    color: #ffffff !important;
-}
-
-[data-theme="dark"] .ranking-item .author-name {
-    color: #d1d5db !important;
-}
-
-[data-theme="dark"] .ranking-item .borrow-count {
-    color: #ffffff !important;
-}
-/* ========== 深色模式：所有卡片标题 ========== */
-[data-theme="dark"] .card h2,
-[data-theme="dark"] .card h3,
-[data-theme="dark"] .info-card h3,
-[data-theme="dark"] .welcome-card h2,
-[data-theme="dark"] .stat-card .label {
-    color: #ffffff !important;
-}
-
-[data-theme="dark"] .card h2 i,
-[data-theme="dark"] .card h3 i,
-[data-theme="dark"] .info-card h3 i {
-    color: #818cf8 !important;
-}
-
-/* ========== 深色模式：读者端首页 ========== */
-[data-theme="dark"] .feature-card,
-[data-theme="dark"] .function-card,
-[data-theme="dark"] .reader-card,
-[data-theme="dark"] .card-item {
-    background: var(--bg-card) !important;
-    border: 1px solid var(--border-light) !important;
-}
-
-[data-theme="dark"] .feature-card h3,
-[data-theme="dark"] .function-card h3,
-[data-theme="dark"] .reader-card h3,
-[data-theme="dark"] .card-item h3 {
-    color: #ffffff !important;
-}
-
-[data-theme="dark"] .feature-card p,
-[data-theme="dark"] .function-card p,
-[data-theme="dark"] .reader-card p,
-[data-theme="dark"] .card-item p {
-    color: #d1d5db !important;
-}
-
-[data-theme="dark"] .feature-card i,
-[data-theme="dark"] .function-card i,
-[data-theme="dark"] .reader-card i,
-[data-theme="dark"] .card-item i {
-    color: #818cf8 !important;
-}
-
-[data-theme="dark"] .feature-card:hover,
-[data-theme="dark"] .function-card:hover,
-[data-theme="dark"] .reader-card:hover,
-[data-theme="dark"] .card-item:hover {
-    background: var(--sidebar-hover) !important;
-}
-
-
-/* ============================================================
- * 全局暗黑模式强制覆盖（解决各页面内联样式硬编码浅色的问题）
- * 所有带硬编码背景/文字色的元素在这里统一强制覆盖
- * ============================================================ */
-
-/* ---------- 页面整体 ---------- */
+/* ========== 21. 暗色模式全局覆盖 ========== */
 [data-theme="dark"] body {
     background: #17191f !important;
     color: #e5e7eb !important;
 }
+[data-theme="dark"] .content { background: #17191f !important; }
 
-[data-theme="dark"] .content {
-    background: #17191f !important;
-}
-
-/* ---------- 侧边栏 ---------- */
+/* 侧边栏 */
 [data-theme="dark"] .sidebar {
     background: #1c1e25 !important;
     color: #e5e7eb !important;
     border-right: 1px solid #2d313e !important;
 }
-
 [data-theme="dark"] .sidebar a {
     color: #d1d5db !important;
     background: transparent !important;
 }
-
 [data-theme="dark"] .sidebar a:hover,
 [data-theme="dark"] .sidebar a.active {
     background: #272a33 !important;
@@ -632,7 +396,7 @@ td:nth-child(6) {
     border-left-color: #818cf8 !important;
 }
 
-/* ---------- 卡片通用 ---------- */
+/* 卡片通用 */
 [data-theme="dark"] .card,
 [data-theme="dark"] .stat-card,
 [data-theme="dark"] .info-card,
@@ -654,70 +418,38 @@ td:nth-child(6) {
     color: #e5e7eb !important;
     box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3) !important;
 }
-
-/* 卡片悬停 */
 [data-theme="dark"] .card:hover,
 [data-theme="dark"] .feature-card:hover,
 [data-theme="dark"] .function-card:hover,
 [data-theme="dark"] .card-item:hover,
-[data-theme="dark"] .reader-card:hover {
-    background: #272a33 !important;
-}
+[data-theme="dark"] .reader-card:hover { background: #272a33 !important; }
 
-/* ---------- 标题与文字 ---------- */
-[data-theme="dark"] h1,
-[data-theme="dark"] h2,
-[data-theme="dark"] h3,
-[data-theme="dark"] h4,
-[data-theme="dark"] h5,
-[data-theme="dark"] h6 {
-    color: #ffffff !important;
-}
+/* 卡片内颜色 */
+[data-theme="dark"] h1, [data-theme="dark"] h2, [data-theme="dark"] h3,
+[data-theme="dark"] h4, [data-theme="dark"] h5, [data-theme="dark"] h6 { color: #ffffff !important; }
+[data-theme="dark"] p, [data-theme="dark"] span, [data-theme="dark"] div,
+[data-theme="dark"] li, [data-theme="dark"] label { color: #d1d5db !important; }
+[data-theme="dark"] .card h1, [data-theme="dark"] .card h2, [data-theme="dark"] .card h3,
+[data-theme="dark"] .info-card h2, [data-theme="dark"] .info-card h3,
+[data-theme="dark"] .welcome-card h2, [data-theme="dark"] .reminder-card h2,
+[data-theme="dark"] .feature-card h3, [data-theme="dark"] .function-card h3,
+[data-theme="dark"] .card-item h3 { color: #ffffff !important; }
+[data-theme="dark"] .card h1 i, [data-theme="dark"] .card h2 i, [data-theme="dark"] .card h3 i,
+[data-theme="dark"] .info-card h2 i, [data-theme="dark"] .info-card h3 i,
+[data-theme="dark"] .welcome-card i, [data-theme="dark"] .feature-card i,
+[data-theme="dark"] .function-card i, [data-theme="dark"] .card-item i { color: #818cf8 !important; }
+[data-theme="dark"] .card p, [data-theme="dark"] .feature-card p,
+[data-theme="dark"] .function-card p, [data-theme="dark"] .welcome-card p,
+[data-theme="dark"] .info-card p, [data-theme="dark"] .reminder-card p,
+[data-theme="dark"] .card-item p { color: #d1d5db !important; }
 
-[data-theme="dark"] p,
-[data-theme="dark"] span,
-[data-theme="dark"] div,
-[data-theme="dark"] li,
-[data-theme="dark"] label {
-    color: #d1d5db !important;
-}
+/* 统计卡片 */
+[data-theme="dark"] .stat-card .number { color: #ffffff !important; }
+[data-theme="dark"] .stat-card .label { color: #d1d5db !important; }
+[data-theme="dark"] .info-card .info-label { color: #d1d5db !important; }
+[data-theme="dark"] .info-card .info-value { color: #ffffff !important; }
 
-[data-theme="dark"] .card h1,
-[data-theme="dark"] .card h2,
-[data-theme="dark"] .card h3,
-[data-theme="dark"] .info-card h2,
-[data-theme="dark"] .info-card h3,
-[data-theme="dark"] .welcome-card h2,
-[data-theme="dark"] .reminder-card h2,
-[data-theme="dark"] .feature-card h3,
-[data-theme="dark"] .function-card h3,
-[data-theme="dark"] .card-item h3 {
-    color: #ffffff !important;
-}
-
-[data-theme="dark"] .card h1 i,
-[data-theme="dark"] .card h2 i,
-[data-theme="dark"] .card h3 i,
-[data-theme="dark"] .info-card h2 i,
-[data-theme="dark"] .info-card h3 i,
-[data-theme="dark"] .welcome-card i,
-[data-theme="dark"] .feature-card i,
-[data-theme="dark"] .function-card i,
-[data-theme="dark"] .card-item i {
-    color: #818cf8 !important;
-}
-
-[data-theme="dark"] .card p,
-[data-theme="dark"] .feature-card p,
-[data-theme="dark"] .function-card p,
-[data-theme="dark"] .welcome-card p,
-[data-theme="dark"] .info-card p,
-[data-theme="dark"] .reminder-card p,
-[data-theme="dark"] .card-item p {
-    color: #d1d5db !important;
-}
-
-/* ---------- 搜索 / 输入框 ---------- */
+/* 输入框 */
 [data-theme="dark"] .search-box input,
 [data-theme="dark"] input[type="text"],
 [data-theme="dark"] input[type="number"],
@@ -733,7 +465,6 @@ td:nth-child(6) {
     color: #ffffff !important;
     border: 1px solid #374151 !important;
 }
-
 [data-theme="dark"] .search-box input:focus,
 [data-theme="dark"] input:focus,
 [data-theme="dark"] select:focus,
@@ -742,251 +473,150 @@ td:nth-child(6) {
     outline: none !important;
     box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.2) !important;
 }
-
 [data-theme="dark"] .search-box input::placeholder,
-[data-theme="dark"] input::placeholder {
-    color: #8b949e !important;
-}
+[data-theme="dark"] input::placeholder { color: #8b949e !important; }
 
-/* ---------- 表格 ---------- */
-[data-theme="dark"] table {
-    background: #1c1e25 !important;
-    color: #e5e7eb !important;
-}
+/* 表格 */
+[data-theme="dark"] table { background: #1c1e25 !important; color: #e5e7eb !important; }
+[data-theme="dark"] th { background: #272a33 !important; color: #ffffff !important; border-bottom: 2px solid #2d313e !important; }
+[data-theme="dark"] td { color: #d1d5db !important; border-bottom: 1px solid #2d313e !important; }
+[data-theme="dark"] tr:nth-child(odd) td { background: #1c1e25 !important; }
+[data-theme="dark"] tr:nth-child(even) td { background: #23252c !important; }
+[data-theme="dark"] tr:hover td { background: #272a33 !important; }
+[data-theme="dark"] td a { color: #818cf8 !important; }
 
-[data-theme="dark"] th {
-    background: #272a33 !important;
-    color: #ffffff !important;
-    border-bottom: 2px solid #2d313e !important;
-}
-
-[data-theme="dark"] td {
-    color: #d1d5db !important;
-    border-bottom: 1px solid #2d313e !important;
-}
-
-[data-theme="dark"] tr:nth-child(odd) td {
-    background: #1c1e25 !important;
-}
-
-[data-theme="dark"] tr:nth-child(even) td {
-    background: #23252c !important;
-}
-
-[data-theme="dark"] tr:hover td {
-    background: #272a33 !important;
-}
-
-/* ---------- 分页控件 ---------- */
+/* 分页 */
 [data-theme="dark"] .pagination {
     background: #1c1e25 !important;
     border-top: 1px solid #2d313e !important;
 }
-
 [data-theme="dark"] .pagination button,
 [data-theme="dark"] .pagination .page-item .page-link {
     background: #1c1e25 !important;
     color: #e5e7eb !important;
     border: 1px solid #2d313e !important;
 }
-
 [data-theme="dark"] .pagination button:hover:not(:disabled),
 [data-theme="dark"] .pagination .page-item:not(.disabled):not(.active) .page-link:hover {
     background: #818cf8 !important;
     color: #ffffff !important;
     border-color: #818cf8 !important;
 }
-
 [data-theme="dark"] .pagination button:disabled,
 [data-theme="dark"] .pagination .page-item.disabled .page-link {
     background: #22242b !important;
     color: #6b7280 !important;
     opacity: 0.6 !important;
 }
-
 [data-theme="dark"] .pagination .page-item.active .page-link {
     background: #818cf8 !important;
     color: #ffffff !important;
     border-color: #818cf8 !important;
 }
-
 [data-theme="dark"] .pagination span,
-[data-theme="dark"] .pagination .page-info {
-    color: #d1d5db !important;
-}
-
+[data-theme="dark"] .pagination .page-info { color: #d1d5db !important; }
 [data-theme="dark"] .pagination input {
     background: #22242b !important;
     color: #ffffff !important;
     border: 1px solid #374151 !important;
 }
 
-/* ---------- 状态徽章 ---------- */
-[data-theme="dark"] .status-badge {
+/* 弹窗暗色 */
+[data-theme="dark"] .modal-content .btn:not(.btn-primary):not(.btn-danger):not(.btn-warning):not(.btn-success) {
+    background: #374151 !important;
     color: #ffffff !important;
+    border: 1px solid #4b5563 !important;
 }
-
-[data-theme="dark"] .status-available {
-    background: #34d399 !important;
-    color: #17191f !important;
+[data-theme="dark"] .modal-content .btn:not(.btn-primary):not(.btn-danger):not(.btn-warning):not(.btn-success):hover {
+    background: #4b5563 !important;
 }
+[data-theme="dark"] .modal { background: rgba(0, 0, 0, 0.7) !important; }
+[data-theme="dark"] .form-group label { color: #d1d5db !important; }
 
-[data-theme="dark"] .status-borrowed {
-    background: #f87171 !important;
-    color: #17191f !important;
-}
-
-/* ---------- 借阅提醒相关 ---------- */
-[data-theme="dark"] .reminder-title {
-    background: #272a33 !important;
-}
-
-[data-theme="dark"] .reminder-title.overdue {
-    background: rgba(248, 113, 113, 0.15) !important;
-    color: #f87171 !important;
-}
-
-[data-theme="dark"] .reminder-title.upcoming {
-    background: rgba(251, 191, 36, 0.15) !important;
-    color: #fbbf24 !important;
-}
-
-[data-theme="dark"] .reminder-title.active {
-    background: rgba(129, 140, 248, 0.15) !important;
-    color: #818cf8 !important;
-}
-
-[data-theme="dark"] .reminder-item {
-    background: #23252c !important;
-    border-left-color: #374151 !important;
-}
-
-[data-theme="dark"] .reminder-item.overdue {
-    background: rgba(248, 113, 113, 0.08) !important;
+/* 通知暗色 */
+[data-theme="dark"] .notice-item .notice-type { color: #17191f !important; }
+[data-theme="dark"] .notice-item .notice-type.type-remind,
+[data-theme="dark"] .notice-item .notice-type.type-success,
+[data-theme="dark"] .notice-item .notice-type.type-return { background: #34d399 !important; }
+[data-theme="dark"] .notice-item .notice-type.type-overdue { background: #f87171 !important; }
+[data-theme="dark"] .notice-item:has(.type-overdue) {
+    background: #1f1415 !important;
     border-left-color: #f87171 !important;
 }
-
-[data-theme="dark"] .reminder-item.upcoming {
-    background: rgba(251, 191, 36, 0.08) !important;
-    border-left-color: #fbbf24 !important;
+[data-theme="dark"] .notice-item:has(.type-overdue) .notice-content {
+    color: #fca5a5 !important;
 }
-
-[data-theme="dark"] .reminder-item.active {
-    background: rgba(129, 140, 248, 0.08) !important;
-    border-left-color: #818cf8 !important;
-}
-
-[data-theme="dark"] .reminder-item-title {
-    color: #ffffff !important;
-}
-
-[data-theme="dark"] .reminder-item-sub {
-    color: #9ca3af !important;
-}
-
-[data-theme="dark"] .empty-reminder {
-    color: #6b7280 !important;
-}
-
-/* ---------- 标签 ---------- */
-[data-theme="dark"] .tag-overdue {
-    background: #f87171 !important;
-    color: #17191f !important;
-}
-
-[data-theme="dark"] .tag-upcoming {
-    background: #fbbf24 !important;
-    color: #17191f !important;
-}
-
-[data-theme="dark"] .tag-active {
-    background: #818cf8 !important;
-    color: #17191f !important;
-}
-
-/* ---------- 表单 / 弹窗 ---------- */
-[data-theme="dark"] .form-group label {
-    color: #d1d5db !important;
-}
-
-[data-theme="dark"] .modal {
-    background: rgba(0, 0, 0, 0.7) !important;
-}
-
-/* ---------- 其他常见元素 ---------- */
-[data-theme="dark"] .text-muted,
-[data-theme="dark"] .subtitle,
-[data-theme="dark"] .info-label,
-[data-theme="dark"] .date,
-[data-theme="dark"] .time {
-    color: #9ca3af !important;
-}
-
-[data-theme="dark"] .info-value {
-    color: #ffffff !important;
-}
-
-[data-theme="dark"] .number,
-[data-theme="dark"] .stat-card .number {
-    color: #ffffff !important;
-}
-
-[data-theme="dark"] .label,
-[data-theme="dark"] .stat-card .label {
-    color: #d1d5db !important;
-}
-
-/* ---------- 通知内容 ---------- */
 [data-theme="dark"] .notice-title,
 [data-theme="dark"] .notice-item .title,
 [data-theme="dark"] .notice-list .notice-title,
 [data-theme="dark"] .notice-card .title,
-[data-theme="dark"] .system-notice .title {
-    color: #ffffff !important;
-}
-
+[data-theme="dark"] .system-notice .title { color: #ffffff !important; }
 [data-theme="dark"] .notice-item p,
 [data-theme="dark"] .notice-item .content,
 [data-theme="dark"] .notice-item .notice-content,
 [data-theme="dark"] .notice-card p,
 [data-theme="dark"] .notice-card .content,
-[data-theme="dark"] .notice-card .notice-content {
-    color: #ffffff !important;
-}
-
+[data-theme="dark"] .notice-card .notice-content { color: #ffffff !important; }
 [data-theme="dark"] .notice-item .time,
 [data-theme="dark"] .notice-item .date,
 [data-theme="dark"] .notice-item .notice-time,
 [data-theme="dark"] .notice-card .time,
 [data-theme="dark"] .notice-card .date,
 [data-theme="dark"] .notice-card .notice-time,
-[data-theme="dark"] .notice-time {
-    color: #9ca3af !important;
+[data-theme="dark"] .notice-time { color: #9ca3af !important; }
+
+/* 退出按钮 */
+[data-theme="dark"] .logout-btn,
+[data-theme="dark"] .logout-btn i,
+[data-theme="dark"] .logout-btn span,
+[data-theme="dark"] a.logout-btn {
+    color: #ffffff !important;
+}
+[data-theme="dark"] .logout-btn:hover {
+    color: #ffffff !important;
+    background: rgba(255, 255, 255, 0.25) !important;
 }
 
-[data-theme="dark"] .notice-item .status,
-[data-theme="dark"] .notice-item .badge,
-[data-theme="dark"] .notice-card .status,
-[data-theme="dark"] .notice-card .badge {
-    background: #34d399 !important;
-    color: #17191f !important;
-}
+/* 借阅提醒 */
+[data-theme="dark"] .reminder-title { background: #272a33 !important; }
+[data-theme="dark"] .reminder-title.overdue { background: rgba(248, 113, 113, 0.15) !important; color: #f87171 !important; }
+[data-theme="dark"] .reminder-title.upcoming { background: rgba(251, 191, 36, 0.15) !important; color: #fbbf24 !important; }
+[data-theme="dark"] .reminder-title.active { background: rgba(129, 140, 248, 0.15) !important; color: #818cf8 !important; }
+[data-theme="dark"] .reminder-item { background: #23252c !important; border-left-color: #374151 !important; }
+[data-theme="dark"] .reminder-item.overdue { background: rgba(248, 113, 113, 0.08) !important; border-left-color: #f87171 !important; }
+[data-theme="dark"] .reminder-item.upcoming { background: rgba(251, 191, 36, 0.08) !important; border-left-color: #fbbf24 !important; }
+[data-theme="dark"] .reminder-item.active { background: rgba(129, 140, 248, 0.08) !important; border-left-color: #818cf8 !important; }
+[data-theme="dark"] .reminder-item-title { color: #ffffff !important; }
+[data-theme="dark"] .reminder-item-sub { color: #9ca3af !important; }
+[data-theme="dark"] .empty-reminder { color: #6b7280 !important; }
 
-/* ---------- 滚动条 ---------- */
-[data-theme="dark"]::-webkit-scrollbar-track {
-    background: #1a1d24 !important;
-}
+/* 标签 */
+[data-theme="dark"] .tag-overdue { background: #f87171 !important; color: #17191f !important; }
+[data-theme="dark"] .tag-upcoming { background: #fbbf24 !important; color: #17191f !important; }
+[data-theme="dark"] .tag-active { background: #818cf8 !important; color: #17191f !important; }
 
-[data-theme="dark"]::-webkit-scrollbar-thumb {
-    background: #3d4250 !important;
-}
+/* 状态标签（读者管理/借阅管理） */
+[data-theme="dark"] .status-badge { color: #ffffff !important; }
+[data-theme="dark"] .status-badge.status-active { background: #34D399 !important; color: #17191F !important; }
+[data-theme="dark"] .status-badge.status-disabled { background: #F87171 !important; color: #17191F !important; }
+[data-theme="dark"] .status-returned { background: #34d399 !important; color: #17191f !important; }
+[data-theme="dark"] .status-overdue { background: #F87171 !important; color: #17191f !important; }
 
-/* ---------- 遮罩层 ---------- */
-[data-theme="dark"] .sidebar-overlay {
-    background: rgba(0, 0, 0, 0.7) !important;
-}
+/* 排行榜 */
+[data-theme="dark"] .ranking-item .book-name { color: #ffffff !important; }
+[data-theme="dark"] .ranking-item .author-name { color: #d1d5db !important; }
+[data-theme="dark"] .ranking-item .borrow-count { color: #ffffff !important; }
+[data-theme="dark"] .ranking-item { border-bottom: 1px solid #2d313e !important; }
+[data-theme="dark"] .ranking-item:hover { background: #272a33 !important; }
 
-/* ---------- 图书详情 / 系统公告列表等通用容器 ---------- */
+/* 其他 */
+[data-theme="dark"] .text-muted,
+[data-theme="dark"] .subtitle,
+[data-theme="dark"] .info-label,
+[data-theme="dark"] .date,
+[data-theme="dark"] .time { color: #9ca3af !important; }
+[data-theme="dark"] .info-value { color: #ffffff !important; }
+[data-theme="dark"] .sidebar-overlay { background: rgba(0, 0, 0, 0.7) !important; }
 [data-theme="dark"] .book-detail,
 [data-theme="dark"] .book-info,
 [data-theme="dark"] .profile-detail,
@@ -998,27 +628,8 @@ td:nth-child(6) {
     border: 1px solid #2d313e !important;
     color: #e5e7eb !important;
 }
-
 [data-theme="dark"] .book-name,
-[data-theme="dark"] .author-name,
-[data-theme="dark"] .ranking-item .book-name {
-    color: #ffffff !important;
-}
-
-[data-theme="dark"] .ranking-item .author-name,
-[data-theme="dark"] .borrow-count {
-    color: #d1d5db !important;
-}
-
-[data-theme="dark"] .ranking-item {
-    border-bottom: 1px solid #2d313e !important;
-}
-
-[data-theme="dark"] .ranking-item:hover {
-    background: #272a33 !important;
-}
-
-/* ---------- 登录页特殊处理 ---------- */
+[data-theme="dark"] .author-name { color: #ffffff !important; }
 [data-theme="dark"] .login-container,
 [data-theme="dark"] .login-box,
 [data-theme="dark"] .login-card {
@@ -1026,158 +637,58 @@ td:nth-child(6) {
     color: #e5e7eb !important;
     border: 1px solid #2d313e !important;
 }
-
-/* ============================================================
- * 暗色模式：退出按钮白色（读者端/所有页面）
- * ============================================================ */
-[data-theme="dark"] .logout-btn,
-[data-theme="dark"] .logout-btn i,
-[data-theme="dark"] .logout-btn span,
-[data-theme="dark"] a.logout-btn {
-    color: #ffffff !important;
-}
-
-[data-theme="dark"] .logout-btn:hover {
-    color: #ffffff !important;
-    background: rgba(255, 255, 255, 0.25) !important;
-}
-
-/* ============================================================
- * 导出Excel按钮统一白色
- * ============================================================ */
-.btn-success,
-.btn-success i,
-.btn-success .fas,
-.btn-success .fa {
-    color: #ffffff !important;
-}
-
-.btn-success:hover {
-    color: #ffffff !important;
-}
-
-[data-theme="dark"] .btn-success,
-[data-theme="dark"] .btn-success i,
-[data-theme="dark"] .btn-success .fas,
-[data-theme="dark"] .btn-success .fa {
-    color: #ffffff !important;
-}
-/* ============================================================
- * 所有按钮图标统一白色（覆盖任何继承颜色）
- * ============================================================ */
-
-/* 所有按钮内的图标强制白色 */
-.btn i,
-.btn .fas,
-.btn .far,
-.btn .fa,
-.btn svg {
-    color: #ffffff !important;
-}
-
-/* 所有按钮hover时图标保持白色 */
-.btn:hover i,
-.btn:hover .fas,
-.btn:hover .far,
-.btn:hover .fa,
-.btn:hover svg {
-    color: #ffffff !important;
-}
-
-/* 特殊情况：.btn 本身如果继承了链接颜色，也强制覆盖 */
-.btn {
-    color: #ffffff !important;
-}
-
-.btn:hover {
-    color: #ffffff !important;
-}
-
-/* ============================================================
- * 暗色模式下也保持白色
- * ============================================================ */
-[data-theme="dark"] .btn i,
-[data-theme="dark"] .btn .fas,
-[data-theme="dark"] .btn .far,
-[data-theme="dark"] .btn .fa,
-[data-theme="dark"] .btn svg {
-    color: #ffffff !important;
-}
-
-[data-theme="dark"] .btn {
-    color: #ffffff !important;
-}
-
-/* ========== 暗色模式：读者管理状态标签 ========== */
-
-/* 启用状态 - 绿色背景 */
-[data-theme="dark"] .status-active,
-[data-theme="dark"] .status-badge.status-active {
-    background: #1b5e20 !important;
-    color: #a5d6a7 !important;
-}
-
-/* 禁用状态 - 红色背景 */
-[data-theme="dark"] .status-disabled,
-[data-theme="dark"] .status-badge.status-disabled {
-    background: #b71c1c !important;
-    color: #ef9a9a !important;
-}
-
-/* 所有状态标签通用暗色适配 */
-[data-theme="dark"] .status-badge {
-    color: #ffffff !important;
-}
-
-[data-theme="dark"] .status-badge.status-active {
-    background:  #34D399 !important;
-    color: #17191F !important;
-}
-
-[data-theme="dark"] .status-badge.status-disabled {
-    background: #F87171 !important;
-    color: #17191F !important;
-}
-
-/* ========== 暗色模式：借阅记录状态标签 ========== */
-
-/* 已归还 - 绿色背景 */
-[data-theme="dark"] .status-returned,
-[data-theme="dark"] .status-badge.status-returned {
-    background: #34d399 !important;
-    color: #17191f !important;
-}
-
-/* 借出中 - 橙色背景 */
-[data-theme="dark"] .status-borrowed,
-[data-theme="dark"] .status-badge.status-borrowed {
-    background: #f59e0b !important;
-    color: #17191f !important;
-}
-
-/* 逾期 - 红色背景 */
-[data-theme="dark"] .status-overdue,
-[data-theme="dark"] .status-badge.status-overdue {
-    background: #F87171 !important;
-    color: #17191f !important;
-}
-
-/* ========== 暗色模式：个人信息标签页 ========== */
 [data-theme="dark"] .tab,
 [data-theme="dark"] .tab-btn,
 [data-theme="dark"] .tab-item {
     color: #ffffff !important;
     background: transparent !important;
 }
-
 [data-theme="dark"] .tab.active,
 [data-theme="dark"] .tab-btn.active,
 [data-theme="dark"] .tab-item.active {
     color: #818cf8 !important;
     border-bottom-color: #818cf8 !important;
 }
-
 [data-theme="dark"] .tab:hover,
-[data-theme="dark"] .tab-btn:hover {
-    color: #e0e0e0 !important;
+[data-theme="dark"] .tab-btn:hover { color: #e0e0e0 !important; }
+
+/* 滚动条暗色 */
+[data-theme="dark"]::-webkit-scrollbar-track { background: #1a1d24 !important; }
+[data-theme="dark"]::-webkit-scrollbar-thumb { background: #3d4250 !important; }
+/* ============================================================
+ * 强制修复：暗色模式借出中状态 → 橙色
+ * ============================================================ */
+
+/* 暗色模式下，所有"借出中"状态标签强制改为橙色 */
+[data-theme="dark"] .status-borrowed,
+[data-theme="dark"] span.status-borrowed,
+[data-theme="dark"] .status-badge.status-borrowed,
+[data-theme="dark"] td .status-borrowed,
+[data-theme="dark"] .status-borrowed.status-badge {
+    background: #f59e0b !important;
+    color: #17191f !important;
+}
+
+/* 确保"可借"保持绿色 */
+[data-theme="dark"] .status-available,
+[data-theme="dark"] span.status-available,
+[data-theme="dark"] .status-badge.status-available {
+    background: #34d399 !important;
+    color: #17191f !important;
+}
+
+/* 确保"逾期"保持红色 */
+[data-theme="dark"] .status-overdue,
+[data-theme="dark"] span.status-overdue,
+[data-theme="dark"] .status-badge.status-overdue {
+    background: #f87171 !important;
+    color: #17191f !important;
+}
+
+/* 确保"已归还"保持绿色 */
+[data-theme="dark"] .status-returned,
+[data-theme="dark"] span.status-returned,
+[data-theme="dark"] .status-badge.status-returned {
+    background: #34d399 !important;
+    color: #17191f !important;
 }

@@ -30,58 +30,83 @@
         .priority-normal { background: #e8f5e9; color: #4caf50; }
         .notice-time { color: #999; font-size: 12px; margin-top: 8px; }
         .empty { text-align: center; padding: 40px; color: #999; }
-    /* ========== 深色模式适配 ========== */
-[data-theme="dark"] body {
-    background: #17191f !important;
-}
 
-[data-theme="dark"] .card {
-    background: #1e2026 !important;
-    border: 1px solid #2d313e !important;
-}
+        /* ========== 弹窗样式 ========== */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: white; padding: 30px; border-radius: 16px; width: 550px; max-width: 92%; max-height: 80vh; overflow-y: auto; }
+        .modal-content .close-btn { float: right; font-size: 28px; font-weight: bold; color: #aaa; cursor: pointer; }
+        .modal-content .close-btn:hover { color: #333; }
+        .modal-content .modal-title { font-size: 22px; color: #333; margin-bottom: 15px; display: flex; align-items: center; gap: 10px; }
+        .modal-content .modal-meta { color: #999; font-size: 14px; padding-bottom: 15px; border-bottom: 1px solid #eee; margin-bottom: 20px; }
+        .modal-content .modal-body { line-height: 1.8; color: #333; font-size: 16px; white-space: pre-wrap; }
 
-[data-theme="dark"] .card h2 {
-    color: #ffffff !important;
-}
+        /* ========== 深色模式适配 ========== */
+        [data-theme="dark"] body {
+            background: #17191f !important;
+        }
+        [data-theme="dark"] .card {
+            background: #1e2026 !important;
+            border: 1px solid #2d313e !important;
+        }
+        [data-theme="dark"] .card h2 {
+            color: #ffffff !important;
+        }
+        [data-theme="dark"] .card h2 i {
+            color: #818cf8 !important;
+        }
+        [data-theme="dark"] .notice-item {
+            border-bottom-color: #2d313e !important;
+        }
+        [data-theme="dark"] .notice-item:hover {
+            background: #272a33 !important;
+        }
+        [data-theme="dark"] .notice-title {
+            color: #ffffff !important;
+        }
+        [data-theme="dark"] .notice-title i {
+            color: #818cf8 !important;
+        }
+        [data-theme="dark"] .notice-time {
+            color: #d1d5db !important;
+        }
+        [data-theme="dark"] .empty {
+            color: #9ca3af !important;
+        }
+        [data-theme="dark"] .priority-high {
+            background: rgba(244, 67, 54, 0.2) !important;
+            color: #f87171 !important;
+        }
+        [data-theme="dark"] .priority-normal {
+            background: rgba(52, 211, 153, 0.2) !important;
+            color: #34d399 !important;
+        }
 
-[data-theme="dark"] .card h2 i {
-    color: #818cf8 !important;
-}
+        /* 弹窗暗色模式 */
+        [data-theme="dark"] .modal-content {
+            background: #1e2026 !important;
+            border: 1px solid #2d313e !important;
+        }
+        [data-theme="dark"] .modal-content .modal-title {
+            color: #ffffff !important;
+        }
+        [data-theme="dark"] .modal-content .modal-title i {
+            color: #818cf8 !important;
+        }
+        [data-theme="dark"] .modal-content .modal-meta {
+            color: #d1d5db !important;
+            border-bottom-color: #2d313e !important;
+        }
+        [data-theme="dark"] .modal-content .modal-body {
+            color: #e5e7eb !important;
+        }
+        [data-theme="dark"] .modal-content .close-btn {
+            color: #9ca3af !important;
+        }
+        [data-theme="dark"] .modal-content .close-btn:hover {
+            color: #ffffff !important;
+        }
 
-[data-theme="dark"] .notice-item {
-    border-bottom-color: #2d313e !important;
-}
-
-[data-theme="dark"] .notice-item:hover {
-    background: #272a33 !important;
-}
-
-[data-theme="dark"] .notice-title {
-    color: #ffffff !important;
-}
-
-[data-theme="dark"] .notice-title i {
-    color: #818cf8 !important;
-}
-
-[data-theme="dark"] .notice-time {
-    color: #d1d5db !important;
-}
-
-[data-theme="dark"] .empty {
-    color: #9ca3af !important;
-}
-
-[data-theme="dark"] .priority-high {
-    background: rgba(244, 67, 54, 0.2) !important;
-    color: #f87171 !important;
-}
-
-[data-theme="dark"] .priority-normal {
-    background: rgba(52, 211, 153, 0.2) !important;
-    color: #34d399 !important;
-}
-        /* 暗黑模式 */
+        /* 暗黑模式通用 */
         html[data-theme="dark"] body { background: #17191f !important; color: #e5e7eb !important; }
         html[data-theme="dark"] .content { background: #17191f !important; }
         html[data-theme="dark"] .sidebar {
@@ -189,16 +214,107 @@
 </head>
 <body>
 <div class="header"><div style="display: flex; align-items: center;"><button class="menu-toggle" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button><h1><i class="fas fa-bullhorn"></i> 系统公告</h1></div><div>  <button class="theme-toggle-btn" onclick="toggleDarkMode()"><i class="fas fa-moon"></i></button>
-        <a href="/reader/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i> 退出</a></div></div>
+    <a href="/reader/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i> 退出</a></div></div>
 <div class="sidebar-overlay" onclick="closeSidebar()"></div>
 <div class="sidebar" id="sidebar"><ul><li><a href="/reader/index"><i class="fas fa-home"></i> 首页</a></li><li><a href="/reader/books"><i class="fas fa-search"></i> 图书查询</a></li><li><a href="/reader/my-borrows"><i class="fas fa-list-alt"></i> 我的借阅</a></li><li><a href="/reader/profile"><i class="fas fa-user"></i> 个人信息</a></li><li><a href="/reader/my-notices"><i class="fas fa-bell"></i> 我的通知</a></li><li><a href="/reader/notices" class="active"><i class="fas fa-bullhorn"></i> 系统公告</a></li></ul></div>
 <div class="content"><div class="card"><h2><i class="fas fa-newspaper"></i> 最新公告</h2><div id="noticeList"></div></div></div>
+
+<!-- 公告详情弹窗 -->
+<div id="noticeDetailModal" class="modal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeNoticeDetailModal()">&times;</span>
+        <div class="modal-title"><i class="fas fa-file-alt"></i> <span id="modalNoticeTitle">标题</span></div>
+        <div class="modal-meta"><i class="far fa-calendar-alt"></i> 发布时间：<span id="modalNoticeTime">时间</span></div>
+        <div class="modal-body" id="modalNoticeContent">内容</div>
+        <button class="btn-back" onclick="closeNoticeDetailModal()" style="margin-top:15px; background:#667eea; color:white; border:none; padding:10px 20px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:8px;"><i class="fas fa-times"></i> 关闭</button>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 <script src="/js/common.js"></script>
 <script>
     function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); document.querySelector('.sidebar-overlay').style.display = document.getElementById('sidebar').classList.contains('open') ? 'block' : 'none'; }
     function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); document.querySelector('.sidebar-overlay').style.display = 'none'; }
-    axios.get('/reader/notices/list').then(res => { const container = document.getElementById('noticeList'); container.innerHTML = ''; if(res.data.data.length === 0){ container.innerHTML = '<div class="empty"><i class="fas fa-inbox"></i> 暂无公告</div>'; return; } res.data.data.forEach(n => { container.innerHTML += `<div class="notice-item" onclick="location.href='/reader/notice/${n.id}'"><div class="notice-title"><i class="fas ${n.priority === 2 ? 'fa-exclamation-circle' : 'fa-circle'}"></i> ${n.title}<span class="notice-priority priority-${n.priority === 2 ? 'high' : 'normal'}">${n.priority === 2 ? '重要' : '普通'}</span></div><div class="notice-time"><i class="far fa-calendar-alt"></i> 发布时间：${new Date(n.createTime).toLocaleDateString()}</div></div>`; }); });
+
+    // 存储公告数据
+    var currentNotices = [];
+
+    // 加载公告列表
+    axios.get('/reader/notices/list').then(res => {
+        const container = document.getElementById('noticeList');
+        container.innerHTML = '';
+        currentNotices = res.data.data || [];
+
+        if (currentNotices.length === 0) {
+            container.innerHTML = '<div class="empty"><i class="fas fa-inbox"></i> 暂无公告</div>';
+            return;
+        }
+
+        currentNotices.forEach(n => {
+            container.innerHTML += `
+                <div class="notice-item" onclick="showNoticeDetail(${n.id})">
+                    <div class="notice-title">
+                        <i class="fas ${n.priority === 2 ? 'fa-exclamation-circle' : 'fa-circle'}"></i>
+                        ${n.title}
+                        <span class="notice-priority priority-${n.priority === 2 ? 'high' : 'normal'}">${n.priority === 2 ? '重要' : '普通'}</span>
+                    </div>
+                    <div class="notice-time"><i class="far fa-calendar-alt"></i> 发布时间：${new Date(n.createTime).toLocaleDateString()}</div>
+                </div>
+            `;
+        });
+    });
+
+    // ========== 公告详情弹窗 ==========
+    function showNoticeDetail(noticeId) {
+        var notice = currentNotices.find(function(n) { return n.id === noticeId; });
+
+        if (notice) {
+            document.getElementById('modalNoticeTitle').textContent = notice.title;
+            document.getElementById('modalNoticeTime').textContent = new Date(notice.createTime).toLocaleString();
+            document.getElementById('modalNoticeContent').textContent = notice.content || '暂无内容';
+            document.getElementById('noticeDetailModal').style.display = 'flex';
+        } else {
+            // 如果当前列表没有，从后端获取
+            axios.get('/reader/notices/list').then(function(res) {
+                var allNotices = res.data.data || [];
+                var found = allNotices.find(function(n) { return n.id === noticeId; });
+                if (found) {
+                    currentNotices = allNotices;
+                    showNoticeDetail(noticeId);
+                } else {
+                    alert('未找到公告信息');
+                }
+            });
+        }
+    }
+
+    function closeNoticeDetailModal() {
+        document.getElementById('noticeDetailModal').style.display = 'none';
+    }
+
+    // 点击弹窗外部关闭
+    document.getElementById('noticeDetailModal').addEventListener('click', function(e) {
+        if (e.target === this) {
+            closeNoticeDetailModal();
+        }
+    });
+
+    // 暗色模式切换（如果 common.js 没有，这里补一个）
+    function toggleDarkMode() {
+        var html = document.documentElement;
+        var current = html.getAttribute('data-theme');
+        var newTheme = current === 'dark' ? 'light' : 'dark';
+        html.setAttribute('data-theme', newTheme);
+        localStorage.setItem('theme', newTheme);
+    }
+
+    // 恢复主题
+    (function() {
+        var saved = localStorage.getItem('theme');
+        if (saved) {
+            document.documentElement.setAttribute('data-theme', saved);
+        }
+    })();
 </script>
 </body>
 </html>
