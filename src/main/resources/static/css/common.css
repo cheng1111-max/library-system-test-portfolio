@@ -1027,3 +1027,114 @@ td:nth-child(6) {
     border: 1px solid #2d313e !important;
 }
 
+/* ============================================================
+ * 暗色模式：退出按钮白色（读者端/所有页面）
+ * ============================================================ */
+[data-theme="dark"] .logout-btn,
+[data-theme="dark"] .logout-btn i,
+[data-theme="dark"] .logout-btn span,
+[data-theme="dark"] a.logout-btn {
+    color: #ffffff !important;
+}
+
+[data-theme="dark"] .logout-btn:hover {
+    color: #ffffff !important;
+    background: rgba(255, 255, 255, 0.25) !important;
+}
+
+/* ============================================================
+ * 导出Excel按钮统一白色
+ * ============================================================ */
+.btn-success,
+.btn-success i,
+.btn-success .fas,
+.btn-success .fa {
+    color: #ffffff !important;
+}
+
+.btn-success:hover {
+    color: #ffffff !important;
+}
+
+[data-theme="dark"] .btn-success,
+[data-theme="dark"] .btn-success i,
+[data-theme="dark"] .btn-success .fas,
+[data-theme="dark"] .btn-success .fa {
+    color: #ffffff !important;
+}
+/* ============================================================
+ * 所有按钮图标统一白色（覆盖任何继承颜色）
+ * ============================================================ */
+
+/* 所有按钮内的图标强制白色 */
+.btn i,
+.btn .fas,
+.btn .far,
+.btn .fa,
+.btn svg {
+    color: #ffffff !important;
+}
+
+/* 所有按钮hover时图标保持白色 */
+.btn:hover i,
+.btn:hover .fas,
+.btn:hover .far,
+.btn:hover .fa,
+.btn:hover svg {
+    color: #ffffff !important;
+}
+
+/* 特殊情况：.btn 本身如果继承了链接颜色，也强制覆盖 */
+.btn {
+    color: #ffffff !important;
+}
+
+.btn:hover {
+    color: #ffffff !important;
+}
+
+/* ============================================================
+ * 暗色模式下也保持白色
+ * ============================================================ */
+[data-theme="dark"] .btn i,
+[data-theme="dark"] .btn .fas,
+[data-theme="dark"] .btn .far,
+[data-theme="dark"] .btn .fa,
+[data-theme="dark"] .btn svg {
+    color: #ffffff !important;
+}
+
+[data-theme="dark"] .btn {
+    color: #ffffff !important;
+}
+
+/* ========== 暗色模式：读者管理状态标签 ========== */
+
+/* 启用状态 - 绿色背景 */
+[data-theme="dark"] .status-active,
+[data-theme="dark"] .status-badge.status-active {
+    background: #1b5e20 !important;
+    color: #a5d6a7 !important;
+}
+
+/* 禁用状态 - 红色背景 */
+[data-theme="dark"] .status-disabled,
+[data-theme="dark"] .status-badge.status-disabled {
+    background: #b71c1c !important;
+    color: #ef9a9a !important;
+}
+
+/* 所有状态标签通用暗色适配 */
+[data-theme="dark"] .status-badge {
+    color: #ffffff !important;
+}
+
+[data-theme="dark"] .status-badge.status-active {
+    background: #2e7d32 !important;
+    color: #a5d6a7 !important;
+}
+
+[data-theme="dark"] .status-badge.status-disabled {
+    background: #c62828 !important;
+    color: #ef9a9a !important;
+}
