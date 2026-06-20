@@ -6,7 +6,7 @@
     <!-- 结果映射：支持关联字段 -->
     <resultMap id="BorrowRecordMap" type="com.example.librarysystem.entity.BorrowRecord">
         <id property="borrowId" column="borrow_id"/>
-        <result property="readerId" column="reader_id"/>
+        <result property="readerNo" column="reader_no"/>
         <result property="bookId" column="book_id"/>
         <result property="borrowTime" column="borrow_time"/>
         <result property="dueTime" column="due_time"/>
@@ -25,7 +25,7 @@
         r.reader_name AS readerName,
         b.book_name AS bookName
         FROM borrow_record br
-        LEFT JOIN reader r ON br.reader_id = r.reader_id
+        LEFT JOIN reader r ON br.reader_no = r.reader_no
         LEFT JOIN book b ON br.book_id = b.book_id
         ORDER BY br.borrow_time DESC
     </select>
@@ -37,9 +37,22 @@
         r.reader_name AS readerName,
         b.book_name AS bookName
         FROM borrow_record br
-        LEFT JOIN reader r ON br.reader_id = r.reader_id
+        LEFT JOIN reader r ON br.reader_no = r.reader_no
         LEFT JOIN book b ON br.book_id = b.book_id
         WHERE br.borrow_id = #{borrowId}
+    </select>
+
+    <!-- 根据读者学号查询借阅记录 -->
+    <select id="selectByReaderNo" parameterType="java.lang.String" resultMap="BorrowRecordMap">
+        SELECT
+        br.*,
+        r.reader_name AS readerName,
+        b.book_name AS bookName
+        FROM borrow_record br
+        LEFT JOIN reader r ON br.reader_no = r.reader_no
+        LEFT JOIN book b ON br.book_id = b.book_id
+        WHERE br.reader_no = #{readerNo}
+        ORDER BY br.borrow_time DESC
     </select>
 
     <!-- 根据读者ID查询借阅记录 -->
@@ -49,19 +62,19 @@
         r.reader_name AS readerName,
         b.book_name AS bookName
         FROM borrow_record br
-        LEFT JOIN reader r ON br.reader_id = r.reader_id
+        LEFT JOIN reader r ON br.reader_no = r.reader_no
         LEFT JOIN book b ON br.book_id = b.book_id
-        WHERE br.reader_id = #{readerId}
+        WHERE r.reader_id = #{readerId}
         ORDER BY br.borrow_time DESC
     </select>
 
     <insert id="insert" parameterType="com.example.librarysystem.entity.BorrowRecord" useGeneratedKeys="true" keyProperty="borrowId">
-        insert into borrow_record(reader_id, book_id, borrow_time, due_time, return_time, status, overdue_days, admin_id)
-        values(#{readerId}, #{bookId}, #{borrowTime}, #{dueTime}, #{returnTime}, #{status}, #{overdueDays}, #{adminId})
+        insert into borrow_record(reader_no, book_id, borrow_time, due_time, return_time, status, overdue_days, admin_id)
+        values(#{readerNo}, #{bookId}, #{borrowTime}, #{dueTime}, #{returnTime}, #{status}, #{overdueDays}, #{adminId})
     </insert>
 
     <update id="update" parameterType="com.example.librarysystem.entity.BorrowRecord">
-        update borrow_record set reader_id=#{readerId}, book_id=#{bookId}, borrow_time=#{borrowTime},
+        update borrow_record set reader_no=#{readerNo}, book_id=#{bookId}, borrow_time=#{borrowTime},
         due_time=#{dueTime}, return_time=#{returnTime}, status=#{status}, overdue_days=#{overdueDays}, admin_id=#{adminId}
         where borrow_id=#{borrowId}
     </update>
@@ -76,7 +89,7 @@
         r.reader_name AS readerName,
         b.book_name AS bookName
         FROM borrow_record br
-        LEFT JOIN reader r ON br.reader_id = r.reader_id
+        LEFT JOIN reader r ON br.reader_no = r.reader_no
         LEFT JOIN book b ON br.book_id = b.book_id
         <where>
             <if test="keyword != null and keyword != ''">
@@ -89,7 +102,7 @@
 
     <select id="count" parameterType="java.lang.String" resultType="java.lang.Integer">
         SELECT count(*) FROM borrow_record br
-        LEFT JOIN reader r ON br.reader_id = r.reader_id
+        LEFT JOIN reader r ON br.reader_no = r.reader_no
         LEFT JOIN book b ON br.book_id = b.book_id
         <where>
             <if test="keyword != null and keyword != ''">
@@ -101,7 +114,7 @@
     <!-- 根据 borrowId 和 keyword 计算该记录在第几页（按 borrow_time DESC 排序） -->
     <select id="countBeforeBorrowId" parameterType="java.util.Map" resultType="java.lang.Integer">
         SELECT COUNT(*) + 1 FROM borrow_record br
-        LEFT JOIN reader r ON br.reader_id = r.reader_id
+        LEFT JOIN reader r ON br.reader_no = r.reader_no
         LEFT JOIN book b ON br.book_id = b.book_id
         <where>
             br.borrow_time > (SELECT borrow_time FROM borrow_record WHERE borrow_id = #{borrowId})

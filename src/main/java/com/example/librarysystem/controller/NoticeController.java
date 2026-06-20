@@ -96,7 +96,18 @@ public class NoticeController {
         if (reader == null) {
             return Result.fail("请先登录");
         }
-        return Result.success(dataService.getNoticesByReaderId(reader.getReaderId()));
+        return Result.success(dataService.getNoticesByReaderNo(reader.getReaderNo()));
+    }
+
+    @PutMapping("/reader/my-notices/read/{id}")
+    @ResponseBody
+    public Result markAsRead(@PathVariable Integer id, HttpSession session) {
+        com.example.librarysystem.entity.Reader reader = (com.example.librarysystem.entity.Reader) session.getAttribute("reader");
+        if (reader == null) {
+            return Result.fail("请先登录");
+        }
+        dataService.markNoticeAsRead(id);
+        return Result.success("已标记为已读");
     }
 
     // ========== 首页借阅提醒（逾期+即将到期） ==========
@@ -110,7 +121,7 @@ public class NoticeController {
 
         java.util.Map<String, Object> summary = new java.util.HashMap<>();
         java.util.List<com.example.librarysystem.entity.BorrowRecord> all =
-            dataService.getBorrowRecordsByReaderId(reader.getReaderId());
+            dataService.getBorrowRecordsByReaderNo(reader.getReaderNo());
 
         java.util.List<com.example.librarysystem.entity.BorrowRecord> overdueList = new java.util.ArrayList<>();
         java.util.List<com.example.librarysystem.entity.BorrowRecord> upcomingList = new java.util.ArrayList<>();

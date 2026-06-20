@@ -108,8 +108,8 @@ public class DataService {
         return borrowRecordMapper.selectAll();
     }
 
-    public List<BorrowRecord> getBorrowRecordsByReaderId(Integer readerId) {
-        return borrowRecordMapper.selectByReaderId(readerId);
+    public List<BorrowRecord> getBorrowRecordsByReaderNo(String readerNo) {
+        return borrowRecordMapper.selectByReaderNo(readerNo);
     }
 
     public void addBorrowRecord(BorrowRecord record) {
@@ -145,8 +145,10 @@ public class DataService {
     private static Integer nextNoticeId = 3;
 
     static {
-        noticeList.add(new GlobalNotice(1, "系统升级通知", "图书馆系统将于本周六22:00-24:00进行升级维护，届时将暂停服务，请谅解。", 1, 2, new Date(), new Date()));
-        noticeList.add(new GlobalNotice(2, "新书到馆", "本周新到《Java核心技术》、《Spring Boot实战》等热门图书，欢迎借阅！", 1, 1, new Date(), new Date()));
+        // 使用固定时间，不再变化
+        Date fixedTime = new Date(2026 - 1900, 5, 19, 10, 0, 0); // 2026年6月19日 10:00:00
+        noticeList.add(new GlobalNotice(1, "系统升级通知", "图书馆系统将于本周六22:00-24:00进行升级维护，届时将暂停服务，请谅解。", 1, 2, fixedTime, fixedTime));
+        noticeList.add(new GlobalNotice(2, "新书到馆", "本周新到《Java核心技术》、《Spring Boot实战》等热门图书，欢迎借阅！", 1, 1, fixedTime, fixedTime));
     }
 
     public List<GlobalNotice> getAllNotices() {
@@ -188,8 +190,8 @@ public class DataService {
     }
 
     // ========== 个人通知相关 ==========
-    public List<Notice> getNoticesByReaderId(Integer readerId) {
-        return noticeMapper.selectByReaderId(readerId);
+    public List<Notice> getNoticesByReaderNo(String readerNo) {
+        return noticeMapper.selectByReaderNo(readerNo);
     }
 
     public List<Notice> getAllPersonalNotices() {
@@ -198,5 +200,13 @@ public class DataService {
 
     public void addNotice(Notice notice) {
         noticeMapper.insert(notice);
+    }
+
+    public void markNoticeAsRead(Integer noticeId) {
+        Notice notice = noticeMapper.selectById(noticeId);
+        if (notice != null) {
+            notice.setIsRead(1);
+            noticeMapper.update(notice);
+        }
     }
 }

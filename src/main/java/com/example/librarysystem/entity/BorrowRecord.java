@@ -4,7 +4,7 @@ import java.util.Date;
 
 public class BorrowRecord {
     private Integer borrowId;
-    private Integer readerId;
+    private String readerNo;   // 用学号关联（稳定不变）
     private Integer bookId;
     private Date borrowTime;
     private Date dueTime;
@@ -20,12 +20,12 @@ public class BorrowRecord {
     public BorrowRecord() {}
 
     // 全参构造函数（包含新增字段）
-    public BorrowRecord(Integer borrowId, Integer readerId, Integer bookId, Date borrowTime,
+    public BorrowRecord(Integer borrowId, String readerNo, Integer bookId, Date borrowTime,
                         Date dueTime, Date returnTime, String status,
                         Integer overdueDays, Integer adminId,
                         String readerName, String bookName) {
         this.borrowId = borrowId;
-        this.readerId = readerId;
+        this.readerNo = readerNo;
         this.bookId = bookId;
         this.borrowTime = borrowTime;
         this.dueTime = dueTime;
@@ -41,8 +41,11 @@ public class BorrowRecord {
     public Integer getBorrowId() { return borrowId; }
     public void setBorrowId(Integer borrowId) { this.borrowId = borrowId; }
 
-    public Integer getReaderId() { return readerId; }
-    public void setReaderId(Integer readerId) { this.readerId = readerId; }
+    public Integer getReaderId() { return null; }  // 兼容旧代码，返回 null
+    public void setReaderId(Integer readerId) {}  // 兼容旧代码，空实现
+
+    public String getReaderNo() { return readerNo; }
+    public void setReaderNo(String readerNo) { this.readerNo = readerNo; }
 
     public Integer getBookId() { return bookId; }
     public void setBookId(Integer bookId) { this.bookId = bookId; }

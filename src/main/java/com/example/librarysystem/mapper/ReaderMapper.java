@@ -16,4 +16,12 @@ public interface ReaderMapper {
     List<Reader> selectPage(@Param("keyword") String keyword, @Param("offset") int offset, @Param("size") int size);
     int count(@Param("keyword") String keyword);
     int countBeforeReaderId(@Param("readerId") Integer readerId, @Param("keyword") String keyword);
+
+    // —— 12位学号规则相关 ——
+    // 统计同一班级（学号前10位相同）已有读者数
+    int countByClassPrefix(@Param("prefix") String prefix);
+    // 检查学号是否已存在
+    int countByReaderNo(@Param("readerNo") String readerNo);
+    // 按学号查找读者
+    Reader selectByReaderNo(@Param("readerNo") String readerNo);
 }

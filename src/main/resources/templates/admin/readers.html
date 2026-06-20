@@ -112,7 +112,7 @@
 <div class="sidebar" id="sidebar"><ul><li><a href="/admin/index"><i class="fas fa-tachometer-alt"></i> 首页</a></li><li><a href="/admin/books"><i class="fas fa-book"></i> 图书管理</a></li><li><a href="/reader/manage" class="active"><i class="fas fa-users"></i> 读者管理</a></li><li><a href="/admin/borrows"><i class="fas fa-exchange-alt"></i> 借阅管理</a></li><li><a href="/admin/notices"><i class="fas fa-bullhorn"></i> 公告管理</a></li></ul></div>
 <div class="content"><div class="card"><h2><i class="fas fa-user-plus"></i> 读者管理</h2>
     <div class="search-box">
-        <input type="text" id="keyword" placeholder="搜索账号、姓名或手机号...">
+        <input type="text" id="keyword" placeholder="搜索账号、姓名或手机号..." onkeypress="if(event.key === 'Enter') searchReaders()">
         <button class="btn btn-primary" onclick="searchReaders()"><i class="fas fa-search"></i> 搜索</button>
         <button class="btn btn-primary" onclick="showAddModal()"><i class="fas fa-plus"></i> 新增读者</button>
         <a href="/reader/export" class="btn btn-success" style="text-decoration: none; margin-left: 10px;">
@@ -123,8 +123,20 @@
         </button>
         <input type="file" id="importFile" accept=".xlsx,.xls" style="display:none" onchange="importReaders(this)">
     </div>
-    <div class="table-wrapper"><table id="readerTable"><thead><tr><th>序号</th><th>账号</th><th>姓名</th><th>性别</th><th>学院</th><th>专业</th><th>手机号</th><th>状态</th><th>注册时间</th><th>操作</th></tr></thead><tbody id="readerTableBody"></tbody></table><div id="readerPagination" class="pagination"></div></div></div></div>
-<div id="modal" class="modal"><div class="modal-content"><h3 id="modalTitle">新增读者</h3><input type="hidden" id="readerId"><div class="form-group"><label>账号 *</label><input type="text" id="readerAccount" placeholder="请输入账号"></div><div class="form-group"><label>姓名 *</label><input type="text" id="readerName" placeholder="请输入姓名"></div><div class="form-group"><label>性别</label><input type="text" id="gender" placeholder="男/女"></div><div class="form-group"><label>学院</label><input type="text" id="college" placeholder="请输入学院"></div><div class="form-group"><label>专业</label><input type="text" id="major" placeholder="请输入专业"></div><div class="form-group"><label>手机号</label><input type="tel" id="phone" placeholder="请输入手机号"></div><div class="form-group"><label>状态</label><select id="status"><option value="1">启用</option><option value="0">禁用</option></select></div><p style="color:#666;font-size:12px;">* 新增读者默认密码为 123456</p><button class="btn btn-primary" onclick="saveReader()">保存</button><button class="btn" onclick="closeModal()">取消</button></div></div>
+    <div class="table-wrapper"><table id="readerTable"><thead><tr><th>序号</th><th>账号</th><th>姓名</th><th>性别</th><th>学院</th><th>专业</th><th>班级</th><th>身份</th><th>手机号</th><th>状态</th><th>注册时间</th><th>操作</th></tr></thead><tbody id="readerTableBody"></tbody></table><div id="readerPagination" class="pagination"></div></div></div></div>
+<div id="modal" class="modal"><div class="modal-content"><h3 id="modalTitle">新增读者</h3><input type="hidden" id="readerId">
+<div class="form-group" id="groupAccount" style="display:none;"><label>学号</label><input type="text" id="readerAccount" readonly style="background:#f5f5f5;color:#333;"></div>
+<div class="form-group"><label>身份</label><select id="identityType"><option value="学生">学生</option><option value="教师">教师</option><option value="其他">其他</option></select></div>
+<div class="form-group" id="groupYear"><label>注册年份</label><input type="text" id="registerYear" placeholder="如 2022" value="2026"></div>
+<div class="form-group"><label>姓名</label><input type="text" id="readerName" placeholder="请输入姓名"></div>
+<div class="form-group"><label>性别</label><input type="text" id="gender" placeholder="男/女"></div>
+<div class="form-group"><label>学院</label><select id="college"><option value="">请选择学院</option></select></div>
+<div class="form-group"><label>专业</label><select id="major"><option value="">请先选择学院</option></select></div>
+<div class="form-group" id="groupClass"><label>班级</label><input type="text" id="className" placeholder="如 1、2（默认1）"></div>
+<div class="form-group"><label>手机号</label><input type="tel" id="phone" placeholder="请输入手机号"></div>
+<div class="form-group"><label>状态</label><select id="status"><option value="1">启用</option><option value="0">禁用</option></select></div>
+<p style="color:#666;font-size:12px;">* 新增读者默认密码为 123456</p>
+<button class="btn btn-primary" onclick="saveReader()">保存</button><button class="btn" onclick="closeModal()">取消</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 <script src="/js/common.js"></script>
 <script>
@@ -133,8 +145,66 @@
 
 var readerCurrentPage = 1;
 var readerTotalPages = 1;
+var collegeMajorList = [];
 
-function loadReaders(keyword = '', pageNum = 1) {
+function loadCollegeMajorList() {
+    axios.get('/reader/college-major').then(res => {
+        collegeMajorList = res.data.data || [];
+        var collegeSel = document.getElementById('college');
+        collegeSel.innerHTML = '<option value="">请选择学院</option>';
+        collegeMajorList.forEach(function(item) {
+            var opt = document.createElement('option');
+            opt.value = item.college;
+            opt.text = item.college;
+            collegeSel.appendChild(opt);
+        });
+    });
+}
+
+document.getElementById('college').addEventListener('change', function() {
+    var majorSel = document.getElementById('major');
+    var selectedCollege = this.value;
+    majorSel.innerHTML = '<option value="">请选择专业</option>';
+    if (!selectedCollege) return;
+    for (var i = 0; i < collegeMajorList.length; i++) {
+        if (collegeMajorList[i].college === selectedCollege && collegeMajorList[i].majors) {
+            collegeMajorList[i].majors.forEach(function(m) {
+                var opt = document.createElement('option');
+                opt.value = m;
+                opt.text = m;
+                majorSel.appendChild(opt);
+            });
+            break;
+        }
+    }
+});
+
+document.getElementById('identityType').addEventListener('change', function() {
+    var isTeacher = this.value === '教师';
+    document.getElementById('groupYear').style.display = isTeacher ? 'none' : '';
+    document.getElementById('groupClass').style.display = isTeacher ? 'none' : '';
+});
+
+function showAddModal() {
+    document.getElementById('modalTitle').innerText = '新增读者';
+    document.getElementById('readerId').value = '';
+    document.getElementById('groupYear').style.display = '';
+    document.getElementById('groupAccount').style.display = 'none';
+    document.getElementById('registerYear').value = String(new Date().getFullYear());
+    document.getElementById('readerName').value = '';
+    document.getElementById('gender').value = '';
+    document.getElementById('college').value = '';
+    document.getElementById('major').innerHTML = '<option value="">请先选择学院</option>';
+    document.getElementById('className').value = '';
+    document.getElementById('identityType').value = '学生';
+    document.getElementById('phone').value = '';
+    document.getElementById('status').value = '1';
+    document.getElementById('modal').style.display = 'flex';
+}
+
+function loadReaders(keyword, pageNum) {
+    if (typeof keyword === 'undefined') keyword = '';
+    if (typeof pageNum === 'undefined') pageNum = 1;
     let url = `/reader/page?pageNum=${pageNum}&pageSize=10`;
     if (keyword) {
         url += '&keyword=' + encodeURIComponent(keyword);
@@ -146,7 +216,7 @@ function loadReaders(keyword = '', pageNum = 1) {
         const readers = data.list;
 
         if (readers.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; padding: 40px; color: #999;"><i class="fas fa-inbox"></i> 暂无读者数据</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="12" style="text-align: center; padding: 40px; color: #999;"><i class="fas fa-inbox"></i> 暂无读者数据</td></tr>';
             return;
         }
 
@@ -159,10 +229,12 @@ function loadReaders(keyword = '', pageNum = 1) {
             row.insertCell(3).innerText = r.gender || '-';
             row.insertCell(4).innerText = r.college || '-';
             row.insertCell(5).innerText = r.major || '-';
-            row.insertCell(6).innerText = r.phone || '-';
-            row.insertCell(7).innerHTML = `<span class="status-badge ${r.status === 1 ? 'status-active' : 'status-disabled'}">${r.status === 1 ? '启用' : '禁用'}</span>`;
-            row.insertCell(8).innerText = r.createTime ? new Date(r.createTime).toLocaleDateString() : '-';
-            row.insertCell(9).innerHTML = `<button class="btn btn-warning" onclick="editReader(${r.readerId})"><i class="fas fa-edit"></i> 编辑</button> <button class="btn btn-success" onclick="resetPassword(${r.readerId})"><i class="fas fa-key"></i> 重置密码</button> <button class="btn btn-danger" onclick="deleteReader(${r.readerId})"><i class="fas fa-trash"></i> 删除</button>`;
+            row.insertCell(6).innerText = r.className || '-';
+            row.insertCell(7).innerText = r.identityType || '-';
+            row.insertCell(8).innerText = r.phone || '-';
+            row.insertCell(9).innerHTML = `<span class="status-badge ${r.status === 1 ? 'status-active' : 'status-disabled'}">${r.status === 1 ? '启用' : '禁用'}</span>`;
+            row.insertCell(10).innerText = r.createTime ? new Date(r.createTime).toLocaleDateString() : '-';
+            row.insertCell(11).innerHTML = `<button class="btn btn-warning" onclick="editReader(${r.readerId})"><i class="fas fa-edit"></i> 编辑</button> <button class="btn btn-success" onclick="resetPassword(${r.readerId})"><i class="fas fa-key"></i> 重置密码</button> <button class="btn btn-danger" onclick="deleteReader(${r.readerId})"><i class="fas fa-trash"></i> 删除</button>`;
         });
 
         readerCurrentPage = data.pageNum;
@@ -199,30 +271,44 @@ function jumpToReaderPage(keyword) {
 
     function searchReaders() { loadReaders(document.getElementById('keyword').value); }
 
-    function showAddModal() {
-        document.getElementById('modalTitle').innerText = '新增读者';
-        document.getElementById('readerId').value = '';
-        document.getElementById('readerAccount').value = '';
-        document.getElementById('readerName').value = '';
-        document.getElementById('gender').value = '';
-        document.getElementById('college').value = '';
-        document.getElementById('major').value = '';
-        document.getElementById('phone').value = '';
-        document.getElementById('status').value = '1';
-        document.getElementById('modal').style.display = 'flex';
-    }
-
     function editReader(id) {
         axios.get('/reader/list').then(res => {
             const r = res.data.data.find(x => x.readerId === id);
             if(r) {
                 document.getElementById('modalTitle').innerText = '编辑读者';
                 document.getElementById('readerId').value = r.readerId;
-                document.getElementById('readerAccount').value = r.readerNo;
-                document.getElementById('readerName').value = r.readerName;
+                document.getElementById('groupYear').style.display = 'none';
+                document.getElementById('groupAccount').style.display = '';
+                document.getElementById('readerAccount').value = r.readerNo || '';
+                document.getElementById('readerName').value = r.readerName || '';
                 document.getElementById('gender').value = r.gender || '';
-                document.getElementById('college').value = r.college || '';
-                document.getElementById('major').value = r.major || '';
+                var collegeSel = document.getElementById('college');
+                collegeSel.innerHTML = '<option value="">请选择学院</option>';
+                collegeMajorList.forEach(function(item) {
+                    var opt = document.createElement('option');
+                    opt.value = item.college;
+                    opt.text = item.college;
+                    if (item.college === r.college) opt.selected = true;
+                    collegeSel.appendChild(opt);
+                });
+                var majorSel = document.getElementById('major');
+                majorSel.innerHTML = '<option value="">请选择专业</option>';
+                if (r.college) {
+                    for (var i = 0; i < collegeMajorList.length; i++) {
+                        if (collegeMajorList[i].college === r.college && collegeMajorList[i].majors) {
+                            collegeMajorList[i].majors.forEach(function(m) {
+                                var opt = document.createElement('option');
+                                opt.value = m;
+                                opt.text = m;
+                                if (m === r.major) opt.selected = true;
+                                majorSel.appendChild(opt);
+                            });
+                            break;
+                        }
+                    }
+                }
+                document.getElementById('className').value = r.className || '';
+                document.getElementById('identityType').value = r.identityType || '学生';
                 document.getElementById('phone').value = r.phone || '';
                 document.getElementById('status').value = r.status;
                 document.getElementById('modal').style.display = 'flex';
@@ -231,19 +317,31 @@ function jumpToReaderPage(keyword) {
     }
 
     function saveReader() {
+        let identityType = document.getElementById('identityType').value;
+        let isTeacher = identityType === '教师';
         let reader = {
             readerId: document.getElementById('readerId').value || null,
-            readerNo: document.getElementById('readerAccount').value,
             readerName: document.getElementById('readerName').value,
             gender: document.getElementById('gender').value,
             college: document.getElementById('college').value,
             major: document.getElementById('major').value,
+            className: isTeacher ? '' : document.getElementById('className').value,
+            identityType: identityType,
             phone: document.getElementById('phone').value,
             status: parseInt(document.getElementById('status').value)
         };
-        if(!reader.readerNo || !reader.readerName) return showWarning('请填写账号和姓名');
-        let url = reader.readerId ? '/reader/update' : '/reader/add';
-        let method = reader.readerId ? 'put' : 'post';
+        let url, method;
+        if (reader.readerId) {
+            url = '/reader/update';
+            method = 'put';
+            reader.readerNo = document.getElementById('readerAccount').value;
+        } else {
+            url = '/reader/add';
+            method = 'post';
+            if (!isTeacher) {
+                reader.registerYear = parseInt(document.getElementById('registerYear').value);
+            }
+        }
         axios[method](url, reader).then(res => {
             if (res.data && res.data.code === 200) {
                 closeModal();
@@ -308,6 +406,7 @@ function clearSearch() {
         });
     }
 
+    loadCollegeMajorList();
     loadReaders();
 </script>
 </body>

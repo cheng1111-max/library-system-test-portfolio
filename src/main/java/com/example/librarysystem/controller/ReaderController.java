@@ -15,9 +15,10 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;           // ✅ 添加
+import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -135,6 +136,27 @@ public class ReaderController {
         return readerService.page(keyword, pageNum, pageSize);
     }
 
+    @GetMapping("/college-major")
+    @ResponseBody
+    public Result getCollegeMajorList() {
+        java.util.List<java.util.Map<String, Object>> result = new java.util.ArrayList<>();
+        for (java.util.Map.Entry<String, String> entry : com.example.librarysystem.utils.MajorCodeUtil.getCollegeCodeMap().entrySet()) {
+            java.util.Map<String, Object> item = new java.util.LinkedHashMap<>();
+            item.put("college", entry.getKey());
+            item.put("code", entry.getValue());
+            java.util.List<String> majors = new java.util.ArrayList<>();
+            for (String key : com.example.librarysystem.utils.MajorCodeUtil.getCollegeMajorCodeMap().keySet()) {
+                if (key.startsWith(entry.getKey() + ",")) {
+                    String major = key.substring(entry.getKey().length() + 1);
+                    if (!majors.contains(major)) majors.add(major);
+                }
+            }
+            item.put("majors", majors);
+            result.add(item);
+        }
+        return Result.success(result);
+    }
+
     @GetMapping("/readers/find-page")
     @ResponseBody
     public Result findReaderPage(
@@ -148,23 +170,74 @@ public class ReaderController {
     @ResponseBody
     public Result addReader(@RequestBody Reader reader) {
         try {
-            boolean exists = dataService.getAllReaders().stream()
-                    .anyMatch(r -> r.getReaderNo() != null && r.getReaderNo().equals(reader.getReaderNo()));
-            if (exists) {
-                return Result.fail("账号已存在");
+            // —— 1. 规范化字段 ——
+            if (reader.getIdentityType() == null || reader.getIdentityType().trim().isEmpty()) reader.setIdentityType("学生");
+            boolean isTeacher = com.example.librarysystem.utils.MajorCodeUtil.isTeacher(reader.getIdentityType());
+
+            if (!isTeacher) {
+                if (reader.getClassName() == null || reader.getClassName().trim().isEmpty()) reader.setClassName("1");
+                String fullClassName = com.example.librarysystem.utils.MajorCodeUtil.buildClassName(reader.getMajor(), reader.getClassName());
+                if (!fullClassName.isEmpty()) {
+                    reader.setClassName(fullClassName);
+                }
+            } else {
+                reader.setClassName("");
             }
+
+            // —— 2. 自动生成学号 ——
+            if (isTeacher) {
+                String teacherNo = "T" + String.format("%03d", System.currentTimeMillis() % 1000);
+                int guard = 0;
+                while (readerService.countByReaderNo(teacherNo) > 0 && guard < 99) {
+                    teacherNo = "T" + String.format("%03d", (System.currentTimeMillis() + guard) % 1000);
+                    guard++;
+                }
+                reader.setReaderNo(teacherNo);
+            } else {
+                int year;
+                if (reader.getRegisterYear() != null && reader.getRegisterYear() >= 2000 && reader.getRegisterYear() <= 2100) {
+                    year = reader.getRegisterYear();
+                } else {
+                    year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR);
+                }
+                int classNo = com.example.librarysystem.utils.MajorCodeUtil.parseClassNumber(reader.getClassName());
+                if (classNo == 0) classNo = 1;
+                String collegeCode = com.example.librarysystem.utils.MajorCodeUtil.getCollegeCode(reader.getCollege());
+                String majorCode = com.example.librarysystem.utils.MajorCodeUtil.getMajorCode(reader.getCollege(), reader.getMajor());
+                String classPrefix = String.format("%04d%02d%02d%02d", year,
+                        Integer.parseInt(collegeCode), Integer.parseInt(majorCode), classNo);
+                int existingInClass = readerService.countByClassPrefix(classPrefix);
+                if (existingInClass >= com.example.librarysystem.utils.MajorCodeUtil.CLASS_CAPACITY) {
+                    return Result.fail("该班级（" + year + "级 " + reader.getCollege() + " " + reader.getMajor() + " " + reader.getClassName()
+                            + "）已满（最多" + com.example.librarysystem.utils.MajorCodeUtil.CLASS_CAPACITY + "人），请调整班级号");
+                }
+                int seqNo = existingInClass + 1;
+                String generatedNo = com.example.librarysystem.utils.MajorCodeUtil.buildReaderNo(year, collegeCode, majorCode, classNo, seqNo);
+                if (readerService.countByReaderNo(generatedNo) > 0) {
+                    for (int s = seqNo + 1; s <= 99; s++) {
+                        String tryNo = com.example.librarysystem.utils.MajorCodeUtil.buildReaderNo(year, collegeCode, majorCode, classNo, s);
+                        if (readerService.countByReaderNo(tryNo) == 0) { generatedNo = tryNo; break; }
+                    }
+                }
+                reader.setReaderNo(generatedNo);
+            }
+
+            // —— 3. 其他默认值 & 写入 ——
             reader.setStatus(1);
             reader.setPassword("123456");
-            if (reader.getClassName() == null || reader.getClassName().isEmpty()) reader.setClassName("无");
-            if (reader.getIdentityType() == null || reader.getIdentityType().isEmpty()) reader.setIdentityType("学生");
-            reader.setCreateTime(parseRegisterDate(reader.getReaderNo()));
+            if (isTeacher) {
+                reader.setCreateTime(new java.util.Date());
+            } else {
+                reader.setCreateTime(parseRegisterDate(reader.getReaderNo(), reader.getRegisterYear()));
+            }
             dataService.addReader(reader);
+
             try {
                 sqlExportUtil.appendReadersToSql(java.util.Arrays.asList(reader));
             } catch (Exception ex) {
                 log.warn("同步读者到SQL文件失败：{}", ex.getMessage());
             }
-            log.info("新增读者：{}", reader.getReaderNo());
+            log.info("新增读者：{} ({})", reader.getReaderNo(), reader.getReaderName());
             return Result.success(reader);
         } catch (Exception e) {
             log.error("新增读者失败：", e);
@@ -181,12 +254,18 @@ public class ReaderController {
         }
         reader.setPassword(existing.getPassword());
         reader.setCreateTime(existing.getCreateTime());
-        if (reader.getClassName() == null || reader.getClassName().isEmpty()) reader.setClassName(existing.getClassName());
-        if (reader.getIdentityType() == null || reader.getIdentityType().isEmpty()) reader.setIdentityType(existing.getIdentityType());
-        if (reader.getGender() == null || reader.getGender().isEmpty()) reader.setGender(existing.getGender());
-        if (reader.getCollege() == null || reader.getCollege().isEmpty()) reader.setCollege(existing.getCollege());
-        if (reader.getMajor() == null || reader.getMajor().isEmpty()) reader.setMajor(existing.getMajor());
-        if (reader.getPhone() == null || reader.getPhone().isEmpty()) reader.setPhone(existing.getPhone());
+
+        // 空值回退为旧值（班级/身份/性别/学院/专业/手机号）
+        if (reader.getClassName() == null || reader.getClassName().trim().isEmpty()) reader.setClassName(existing.getClassName());
+        if (reader.getIdentityType() == null || reader.getIdentityType().trim().isEmpty()) reader.setIdentityType(existing.getIdentityType());
+        if (reader.getGender() == null || reader.getGender().trim().isEmpty()) reader.setGender(existing.getGender());
+        if (reader.getCollege() == null || reader.getCollege().trim().isEmpty()) reader.setCollege(existing.getCollege());
+        if (reader.getMajor() == null || reader.getMajor().trim().isEmpty()) reader.setMajor(existing.getMajor());
+        if (reader.getPhone() == null || reader.getPhone().trim().isEmpty()) reader.setPhone(existing.getPhone());
+
+        // 学号不可修改，强制沿用原值
+        reader.setReaderNo(existing.getReaderNo());
+
         dataService.updateReader(reader);
         log.info("修改读者：{}", reader.getReaderNo());
         return Result.success(reader);
@@ -254,7 +333,7 @@ public class ReaderController {
         if (reader == null) {
             return Result.fail("请先登录");
         }
-        List<BorrowRecord> myRecords = dataService.getBorrowRecordsByReaderId(reader.getReaderId());
+        List<BorrowRecord> myRecords = dataService.getBorrowRecordsByReaderNo(reader.getReaderNo());
         return Result.success(myRecords);
     }
 
@@ -368,14 +447,10 @@ public class ReaderController {
     // ========== 导出读者 Excel ==========
     @GetMapping("/export")
     public void exportReaders(HttpServletResponse response) throws IOException {
-        // 1. 获取所有读者
         List<Reader> readers = dataService.getAllReaders();
-
-        // 2. 创建 Excel 工作簿
         Workbook workbook = new XSSFWorkbook();
         Sheet sheet = workbook.createSheet("读者列表");
 
-        // 3. 创建表头样式
         CellStyle headerStyle = workbook.createCellStyle();
         Font headerFont = workbook.createFont();
         headerFont.setBold(true);
@@ -386,8 +461,8 @@ public class ReaderController {
         headerStyle.setBorderLeft(BorderStyle.THIN);
         headerStyle.setBorderRight(BorderStyle.THIN);
 
-        // 4. 创建表头
-        String[] columns = {"序号", "账号", "姓名", "性别", "学院", "专业", "手机号", "状态", "注册时间"};
+        // 新表头：加入 班级、身份
+        String[] columns = {"序号", "账号", "姓名", "性别", "学院", "专业", "班级", "身份", "手机号", "状态", "注册时间"};
         Row headerRow = sheet.createRow(0);
         for (int i = 0; i < columns.length; i++) {
             Cell cell = headerRow.createCell(i);
@@ -396,7 +471,6 @@ public class ReaderController {
             sheet.setColumnWidth(i, 4000);
         }
 
-        // 5. 填充数据
         int rowNum = 1;
         for (Reader reader : readers) {
             Row row = sheet.createRow(rowNum);
@@ -406,16 +480,21 @@ public class ReaderController {
             row.createCell(3).setCellValue(reader.getGender() != null ? reader.getGender() : "");
             row.createCell(4).setCellValue(reader.getCollege() != null ? reader.getCollege() : "");
             row.createCell(5).setCellValue(reader.getMajor() != null ? reader.getMajor() : "");
-            row.createCell(6).setCellValue(reader.getPhone() != null ? reader.getPhone() : "");
-            row.createCell(7).setCellValue(reader.getStatus() == 1 ? "启用" : "禁用");
-            row.createCell(8).setCellValue(reader.getCreateTime() != null ? reader.getCreateTime().toString() : "");
+            row.createCell(6).setCellValue(reader.getClassName() != null ? reader.getClassName() : "");
+            row.createCell(7).setCellValue(reader.getIdentityType() != null ? reader.getIdentityType() : "");
+            row.createCell(8).setCellValue(reader.getPhone() != null ? reader.getPhone() : "");
+            row.createCell(9).setCellValue(reader.getStatus() != null && reader.getStatus() == 1 ? "启用" : "禁用");
+            String createTimeStr = "";
+            if (reader.getCreateTime() != null) {
+                java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("yyyy-MM-dd");
+                createTimeStr = sdf.format(reader.getCreateTime());
+            }
+            row.createCell(10).setCellValue(createTimeStr);
             rowNum++;
         }
 
-        // 6. 设置响应头
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setHeader("Content-Disposition", "attachment; filename=readers_" + LocalDate.now() + ".xlsx");
-
         workbook.write(response.getOutputStream());
         workbook.close();
     }
@@ -435,89 +514,205 @@ public class ReaderController {
 
         try (Workbook workbook = new XSSFWorkbook(file.getInputStream())) {
             Sheet sheet = workbook.getSheetAt(0);
-            List<Reader> readers = new ArrayList<>();
             List<Reader> allExisting = dataService.getAllReaders();
+            java.util.Set<String> existingNos = new java.util.HashSet<>();
+            for (Reader r : allExisting) {
+                if (r.getReaderNo() != null) existingNos.add(r.getReaderNo());
+            }
 
-            // ===== 格式检测：第0列若是纯数字序号 且 第1列是账号格式，判定为【导出格式】 =====
-            boolean isExportFormat = false;
-            for (int i = 1; i <= Math.min(3, sheet.getLastRowNum()); i++) {
-                Row row = sheet.getRow(i);
-                if (row == null) continue;
-                String firstCol = getCellStringValue(row.getCell(0));
-                String secondCol = getCellStringValue(row.getCell(1));
-                if (firstCol != null && firstCol.matches("\\d+")
-                        && secondCol != null && !secondCol.trim().isEmpty()) {
-                    isExportFormat = true; // 导出格式：0=序号,1=账号,...
-                    break;
+            // ===== 1. 表头自动识别（按关键字匹配，不依赖列顺序）=====
+            String[] noKeys = {"账号", "学号", "reader_no", "readerNo", "编号", "工号"};
+            String[] nameKeys = {"姓名", "名字", "reader_name", "readerName"};
+            String[] genderKeys = {"性别", "gender"};
+            String[] collegeKeys = {"学院", "学校", "college"};
+            String[] majorKeys = {"专业", "major"};
+            String[] classKeys = {"班级", "class_name", "className", "class"};
+            String[] identityKeys = {"身份", "类型", "identity_type", "identityType", "身份类型"};
+            String[] phoneKeys = {"手机号", "电话", "手机", "phone", "联系方式"};
+            String[] statusKeys = {"状态", "是否启用", "status"};
+
+            Row headerRow = sheet.getRow(0);
+            int colNo = -1, colName = -1, colGender = -1, colCollege = -1,
+                colMajor = -1, colClass = -1, colIdentity = -1, colPhone = -1, colStatus = -1;
+
+            if (headerRow != null) {
+                int lastCol = headerRow.getLastCellNum();
+                for (int c = 0; c < lastCol; c++) {
+                    String header = getCellStringValue(headerRow.getCell(c));
+                    if (header == null || header.isEmpty()) continue;
+                    String h = header.toLowerCase();
+                    if (colNo < 0 && matchAny(h, noKeys)) colNo = c;
+                    else if (colName < 0 && matchAny(h, nameKeys)) colName = c;
+                    else if (colGender < 0 && matchAny(h, genderKeys)) colGender = c;
+                    else if (colCollege < 0 && matchAny(h, collegeKeys)) colCollege = c;
+                    else if (colMajor < 0 && matchAny(h, majorKeys)) colMajor = c;
+                    else if (colClass < 0 && matchAny(h, classKeys)) colClass = c;
+                    else if (colIdentity < 0 && matchAny(h, identityKeys)) colIdentity = c;
+                    else if (colPhone < 0 && matchAny(h, phoneKeys)) colPhone = c;
+                    else if (colStatus < 0 && matchAny(h, statusKeys)) colStatus = c;
                 }
             }
-            log.info("读者导入格式判定：{}", isExportFormat ? "导出格式(有序号列)" : "普通导入格式");
+            log.info("读者导入：表头识别结果 账号={} 姓名={} 性别={} 学院={} 专业={} 班级={} 身份={} 手机={} 状态={}",
+                    colNo, colName, colGender, colCollege, colMajor, colClass, colIdentity, colPhone, colStatus);
 
-            // 从第1行开始跳过表头
-            int skippedCount = 0;  // 记录跳过的重复数据数量
+            // ===== 2. 读取 Excel 行，收集待导入读者 =====
+            //   维护一个"同班级已分配人数"的计数器，用于自动生成12位学号时的班内序号
+            java.util.Map<String, Integer> classSeqCounter = new java.util.HashMap<>();
+            //   用于本批次去重
+            java.util.Set<String> batchNoSet = new java.util.HashSet<>();
+
+            List<Reader> readers = new ArrayList<>();
+            int skippedCount = 0;
+            int classFullCount = 0;
+
             for (int i = 1; i <= sheet.getLastRowNum(); i++) {
                 Row row = sheet.getRow(i);
                 if (row == null) continue;
 
-                int offset = isExportFormat ? 1 : 0; // 导出格式整体向右偏移1列
+                // 读取姓名（必填）
+                String name = colName >= 0 ? getCellStringValue(row.getCell(colName)) : "";
+                if (name == null || name.trim().isEmpty()) continue;
 
-                // 获取账号（必填）
-                String readerNo = getCellStringValue(row.getCell(offset));
-                if (readerNo == null || readerNo.trim().isEmpty()) {
-                    continue;
+                // 读取学号（可能为空，需要自动生成）
+                String rawNo = colNo >= 0 ? getCellStringValue(row.getCell(colNo)) : "";
+                // 读取其他字段
+                String gender = colGender >= 0 ? getCellStringValue(row.getCell(colGender)) : "";
+                String college = colCollege >= 0 ? getCellStringValue(row.getCell(colCollege)) : "";
+                String major = colMajor >= 0 ? getCellStringValue(row.getCell(colMajor)) : "";
+                String className = colClass >= 0 ? getCellStringValue(row.getCell(colClass)) : "";
+                String identity = colIdentity >= 0 ? getCellStringValue(row.getCell(colIdentity)) : "";
+                String phone = colPhone >= 0 ? getCellStringValue(row.getCell(colPhone)) : "";
+                String statusStr = colStatus >= 0 ? getCellStringValue(row.getCell(colStatus)) : "";
+
+                // 规范化班级/身份默认值
+                if (className == null || className.trim().isEmpty()) className = "1班";
+                if (identity == null || identity.trim().isEmpty()) identity = "学生";
+                boolean isTeacher = com.example.librarysystem.utils.MajorCodeUtil.isTeacher(identity);
+
+                // ====== 处理学号：12位规则 ======
+                String finalNo = null;
+                String trimmedNo = rawNo == null ? "" : rawNo.trim();
+
+                // 教师身份直接用原始值（T开头），不进入12位规则校验
+                if (isTeacher && trimmedNo != null && !trimmedNo.isEmpty()) {
+                    if (existingNos.contains(trimmedNo) || batchNoSet.contains(trimmedNo)) {
+                        skippedCount++;
+                        continue;
+                    }
+                    finalNo = trimmedNo;
+                } else if (isTeacher) {
+                    // 教师且学号为空，自动分配一个教师号
+                    String tNo = "T" + String.format("%03d", (900 + batchNoSet.size() % 100));
+                    int guard = 0;
+                    while ((existingNos.contains(tNo) || batchNoSet.contains(tNo)) && guard < 99) {
+                        tNo = "T" + String.format("%03d", (900 + batchNoSet.size() + guard) % 1000);
+                        guard++;
+                    }
+                    finalNo = tNo;
+                } else if (com.example.librarysystem.utils.MajorCodeUtil.isValidReaderNo(trimmedNo)) {
+                    // Excel已填12位：检查重复与班级上限
+                    if (existingNos.contains(trimmedNo) || batchNoSet.contains(trimmedNo)) {
+                        skippedCount++;
+                        continue;
+                    }
+                    String prefix = com.example.librarysystem.utils.MajorCodeUtil.getClassPrefix(trimmedNo);
+                    int alreadyInClass = readerService.countByClassPrefix(prefix)
+                            + classSeqCounter.getOrDefault(prefix, 0);
+                    if (alreadyInClass >= com.example.librarysystem.utils.MajorCodeUtil.CLASS_CAPACITY) {
+                        classFullCount++;
+                        continue;
+                    }
+                    finalNo = trimmedNo;
+                    classSeqCounter.put(prefix, classSeqCounter.getOrDefault(prefix, 0) + 1);
+                } else {
+                    // Excel未填或不是12位：按"年份+学院+专业+班级"自动生成12位学号
+                    int year = com.example.librarysystem.utils.MajorCodeUtil.parseYearFromReaderNo(trimmedNo);
+                    if (year < 2000 || year > 2100) {
+                        year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR);
+                    }
+                    String collegeCode = com.example.librarysystem.utils.MajorCodeUtil.getCollegeCode(college);
+                    String majorCode = com.example.librarysystem.utils.MajorCodeUtil.getMajorCode(college, major);
+                    int classNo = com.example.librarysystem.utils.MajorCodeUtil.parseClassNumber(className);
+                    if (classNo == 0) classNo = 1;
+
+                    String classPrefix = String.format("%04d%02d%02d%02d", year,
+                            Integer.parseInt(collegeCode), Integer.parseInt(majorCode), classNo);
+                    int existingInClass = readerService.countByClassPrefix(classPrefix)
+                            + classSeqCounter.getOrDefault(classPrefix, 0);
+                    if (existingInClass >= com.example.librarysystem.utils.MajorCodeUtil.CLASS_CAPACITY) {
+                        classFullCount++;
+                        continue;
+                    }
+                    int seqNo = existingInClass + 1;
+                    String generated = com.example.librarysystem.utils.MajorCodeUtil.buildReaderNo(year, collegeCode, majorCode, classNo, seqNo);
+                    int guard = 0;
+                    while ((existingNos.contains(generated) || batchNoSet.contains(generated)) && guard < 99) {
+                        seqNo++;
+                        if (seqNo > 99) break;
+                        generated = com.example.librarysystem.utils.MajorCodeUtil.buildReaderNo(year, collegeCode, majorCode, classNo, seqNo);
+                        guard++;
+                    }
+                    if (existingNos.contains(generated) || batchNoSet.contains(generated)) {
+                        skippedCount++;
+                        continue;
+                    }
+                    finalNo = generated;
+                    classSeqCounter.put(classPrefix, classSeqCounter.getOrDefault(classPrefix, 0) + 1);
                 }
 
-                // 检查账号是否已存在
-                boolean exists = allExisting.stream()
-                        .anyMatch(r -> readerNo.trim().equals(r.getReaderNo()));
-                if (exists) {
-                    skippedCount++;
-                    log.info("跳过重复读者：账号={}", readerNo.trim());
-                    continue;
-                }
+                batchNoSet.add(finalNo);
 
+                // ====== 构建读者对象 ======
                 Reader reader = new Reader();
-                reader.setReaderNo(readerNo.trim());
-                reader.setReaderName(getCellStringValue(row.getCell(offset + 1)));  // 姓名
-                reader.setGender(getCellStringValue(row.getCell(offset + 2)));      // 性别
-                reader.setCollege(getCellStringValue(row.getCell(offset + 3)));     // 学院
-                reader.setMajor(getCellStringValue(row.getCell(offset + 4)));       // 专业
+                reader.setReaderNo(finalNo);
+                reader.setReaderName(name.trim());
+                reader.setGender(gender != null && !gender.isEmpty() ? gender : "男");
+                reader.setCollege(college != null && !college.isEmpty() ? college : "未知学院");
+                reader.setMajor(major != null && !major.isEmpty() ? major : "未知专业");
+                reader.setClassName(className.trim());
+                reader.setIdentityType(identity.trim());
 
-                // 手机号（导出格式在 offset+5，否则在后面的列）
-                String phone = getCellStringValue(row.getCell(offset + 5));
+                // 手机号兜底查找
                 if (phone == null || phone.isEmpty()) {
-                    phone = getCellStringValue(row.getCell(offset + 6));
+                    for (int c = Math.max(colNo, colName) + 1; c < row.getLastCellNum(); c++) {
+                        String v = getCellStringValue(row.getCell(c));
+                        if (v != null && v.matches("1\\d{10}")) { phone = v; break; }
+                    }
                 }
                 reader.setPhone(phone);
 
-                // 状态列："启用/禁用"转为 1/0
-                String statusStr = getCellStringValue(row.getCell(offset + 6));
-                if (statusStr == null || statusStr.isEmpty()) {
-                    statusStr = getCellStringValue(row.getCell(offset + 7));
-                }
-                if (statusStr != null && statusStr.contains("禁用")) {
+                if (statusStr != null && (statusStr.contains("禁用") || statusStr.contains("0")
+                        || statusStr.toLowerCase().contains("disable"))) {
                     reader.setStatus(0);
                 } else {
-                    reader.setStatus(1); // 默认启用
+                    reader.setStatus(1);
                 }
-
                 reader.setPassword("123456");
-                reader.setCreateTime(parseRegisterDate(reader.getReaderNo()));
+                reader.setCreateTime(parseRegisterDate(finalNo, null));
                 readers.add(reader);
             }
 
             if (readers.isEmpty()) {
-                String msg = skippedCount > 0 
-                        ? "文件中所有读者账号都已存在（跳过 " + skippedCount + " 条重复数据）"
-                        : "文件中没有可导入的读者数据";
+                String msg;
+                if (skippedCount > 0 && classFullCount > 0) {
+                    msg = "导入失败：跳过 " + skippedCount + " 条重复数据，另有 " + classFullCount + " 条因班级已满（30人上限）被跳过";
+                } else if (classFullCount > 0) {
+                    msg = "导入失败：共 " + classFullCount + " 条因班级已满（30人上限）被跳过";
+                } else if (skippedCount > 0) {
+                    msg = "文件中所有读者账号都已存在（跳过 " + skippedCount + " 条重复数据）";
+                } else {
+                    msg = "文件中没有可导入的读者数据";
+                }
                 return Result.fail(msg);
             }
 
-            // 批量插入
+            // ===== 3. 按学号排序，同年份同前缀的读者连续插入 =====
+            readers.sort(Comparator.comparing(Reader::getReaderNo));
+
+            // ===== 4. 分批批量插入 =====
             int count = 0;
             List<Reader> batch = new ArrayList<>();
             int batchSize = 500;
-
             for (Reader reader : readers) {
                 batch.add(reader);
                 if (batch.size() >= batchSize) {
@@ -531,17 +726,31 @@ public class ReaderController {
                 count += batch.size();
             }
 
-            log.info("批量导入读者：共 {} 条，跳过重复 {} 条", count, skippedCount);
-            sqlExportUtil.appendReadersToSql(readers);
-            String msg = "成功导入 " + count + " 位读者";
-            if (skippedCount > 0) {
-                msg += "（跳过 " + skippedCount + " 条重复数据）";
+            // 同步到本地 SQL 脚本
+            try {
+                sqlExportUtil.appendReadersToSql(readers);
+            } catch (Exception ex) {
+                log.warn("同步读者到SQL文件失败：{}", ex.getMessage());
             }
-            return Result.success(msg);
+
+            log.info("批量导入读者：成功 {} 条，跳过重复 {} 条，班级已满跳过 {} 条", count, skippedCount, classFullCount);
+            StringBuilder msg = new StringBuilder("成功导入 ").append(count).append(" 位读者");
+            if (skippedCount > 0) msg.append("，跳过 ").append(skippedCount).append(" 条重复");
+            if (classFullCount > 0) msg.append("，").append(classFullCount).append(" 条因班级已满（30人）跳过");
+            return Result.success(msg.toString());
         } catch (Exception e) {
             log.error("导入读者失败", e);
             return Result.fail("导入失败：" + e.getMessage());
         }
+    }
+
+    // 辅助：判断字符串是否包含任一关键字
+    private boolean matchAny(String text, String[] keywords) {
+        if (text == null) return false;
+        for (String k : keywords) {
+            if (text.contains(k.toLowerCase())) return true;
+        }
+        return false;
     }
 
     // 获取单元格字符串值
@@ -568,19 +777,24 @@ public class ReaderController {
         }
     }
 
-    private java.util.Date parseRegisterDate(String readerNo) {
-        if (readerNo == null || readerNo.length() < 4) {
-            return new java.util.Date();
+    private java.util.Date parseRegisterDate(String readerNo, Integer registerYear) {
+        if (registerYear != null && registerYear >= 2000 && registerYear <= 2100) {
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            cal.set(registerYear, 8, 1, 0, 0, 0);
+            cal.set(java.util.Calendar.MILLISECOND, 0);
+            return cal.getTime();
         }
-        try {
-            String yearStr = readerNo.substring(0, 4);
-            int year = Integer.parseInt(yearStr);
-            java.util.Calendar calendar = java.util.Calendar.getInstance();
-            calendar.set(year, 8, 1, 0, 0, 0);
-            calendar.set(java.util.Calendar.MILLISECOND, 0);
-            return calendar.getTime();
-        } catch (NumberFormatException e) {
-            return new java.util.Date();
+        if (readerNo != null && readerNo.length() >= 4) {
+            try {
+                int year = Integer.parseInt(readerNo.substring(0, 4));
+                if (year >= 2000 && year <= 2100) {
+                    java.util.Calendar cal = java.util.Calendar.getInstance();
+                    cal.set(year, 8, 1, 0, 0, 0);
+                    cal.set(java.util.Calendar.MILLISECOND, 0);
+                    return cal.getTime();
+                }
+            } catch (NumberFormatException ignored) {}
         }
+        return new java.util.Date();
     }
 }

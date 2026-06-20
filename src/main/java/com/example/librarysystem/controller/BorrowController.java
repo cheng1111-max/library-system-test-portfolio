@@ -137,7 +137,7 @@ public class BorrowController {
                 return Result.fail("图书库存不足，无法借阅");
             }
 
-            List<BorrowRecord> readerBorrows = dataService.getBorrowRecordsByReaderId(readerId);
+            List<BorrowRecord> readerBorrows = dataService.getBorrowRecordsByReaderNo(reader.getReaderNo());
             long currentBorrowCount = readerBorrows.stream()
                     .filter(b -> "借出中".equals(b.getStatus()))
                     .count();
@@ -157,7 +157,7 @@ public class BorrowController {
             Date dueTime = cal.getTime();
 
             BorrowRecord record = new BorrowRecord();
-            record.setReaderId(readerId);
+            record.setReaderNo(reader.getReaderNo());
             record.setBookId(bookId);
             record.setBorrowTime(new Date());
             record.setDueTime(dueTime);

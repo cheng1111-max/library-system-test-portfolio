@@ -15,6 +15,7 @@ public class Reader {
     private String password;
     private Integer status;
     private Date createTime;
+    private Integer registerYear; // 非数据库字段，仅用于前端传"注册年份"生成学号
 
     public Reader() {}
 
@@ -127,5 +128,13 @@ public class Reader {
 
     public void setCreateTime(Date createTime) {
         this.createTime = createTime;
+    }
+
+    public Integer getRegisterYear() {
+        return registerYear;
+    }
+
+    public void setRegisterYear(Integer registerYear) {
+        this.registerYear = registerYear;
     }
 }

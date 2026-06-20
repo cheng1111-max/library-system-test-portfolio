@@ -7,8 +7,8 @@
         select * from notice
     </select>
 
-    <select id="selectByReaderId" parameterType="java.lang.Integer" resultType="com.example.librarysystem.entity.Notice">
-        select * from notice where reader_id = #{readerId}
+    <select id="selectByReaderNo" parameterType="java.lang.String" resultType="com.example.librarysystem.entity.Notice">
+        select * from notice where reader_no = #{readerNo}
     </select>
 
     <select id="selectById" parameterType="java.lang.Integer" resultType="com.example.librarysystem.entity.Notice">
@@ -16,13 +16,13 @@
     </select>
 
     <insert id="insert" parameterType="com.example.librarysystem.entity.Notice">
-        insert into notice(reader_id, borrow_id, content, notice_type, is_read)
-        values(#{readerId}, #{borrowId}, #{content}, #{noticeType}, #{isRead})
+        insert into notice(reader_no, borrow_id, content, notice_type, send_time, is_read)
+        values(#{readerNo}, #{borrowId}, #{content}, #{noticeType}, #{sendTime}, #{isRead})
     </insert>
 
     <update id="update" parameterType="com.example.librarysystem.entity.Notice">
-        update notice set reader_id=#{readerId}, borrow_id=#{borrowId}, content=#{content},
-                          notice_type=#{noticeType}, is_read=#{isRead} where notice_id=#{noticeId}
+        update notice set reader_no=#{readerNo}, borrow_id=#{borrowId}, content=#{content},
+                          notice_type=#{noticeType}, send_time=#{sendTime}, is_read=#{isRead} where notice_id=#{noticeId}
     </update>
 
     <delete id="deleteById" parameterType="java.lang.Integer">

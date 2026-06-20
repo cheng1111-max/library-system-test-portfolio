@@ -10,7 +10,12 @@ import org.springframework.stereotype.Component;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Component
 public class SqlExportUtil {
@@ -116,7 +121,7 @@ public class SqlExportUtil {
         }
     }
 
-    // ========== 核心方法：向 library_db.sql 追加新记录 ==========
+    // ========== 核心方法：向 library_db.sql 追加新记录（按年份前缀分组插入） ==========
     private void appendToDataSql(Path path, String tableName, String newRecords) throws IOException {
         if (!Files.exists(path)) {
             log.warn("[SQL同步] {} 不存在，跳过追加", path.getFileName());
@@ -149,6 +154,19 @@ public class SqlExportUtil {
         if (nextInsert > 0) searchLimit = Math.min(searchLimit, nextInsert);
 
         String sectionContent = content.substring(afterValues, searchLimit);
+
+        // ===== 对 reader 表：按学号前缀(2位年份)分组插入到对应位置 =====
+        if ("reader".equals(tableName)) {
+            String newSectionContent = insertReaderByYearPrefix(sectionContent, newRecords);
+            content = content.substring(0, afterValues) + " " + newSectionContent + content.substring(searchLimit);
+            try (BufferedWriter writer = new BufferedWriter(
+                    new OutputStreamWriter(new FileOutputStream(path.toFile()), StandardCharsets.UTF_8))) {
+                writer.write(content);
+            }
+            return;
+        }
+
+        // ===== 其他表：保留原先的"追加到末尾"逻辑 =====
         int lastSemiInSection = sectionContent.lastIndexOf(';');
 
         String newSectionContent;
@@ -171,6 +189,236 @@ public class SqlExportUtil {
                 new OutputStreamWriter(new FileOutputStream(path.toFile()), StandardCharsets.UTF_8))) {
             writer.write(content);
         }
+    }
+
+    /**
+     * 将新的 reader 记录按学号前缀（前2位年份）分组，插入到对应年份块中。
+     * 例如：新记录 '2201xx' 会被插入到已存在 '22xxxx' 学号记录的末尾附近，
+     *      而不是全部追加到整个读者表的末尾。
+     */
+    private String insertReaderByYearPrefix(String sectionContent, String newRecords) {
+        String[] lines = sectionContent.split("\n", -1);
+
+        // 收集所有"数据行"的索引
+        List<Integer> dataLineIdx = new ArrayList<>();
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i].trim();
+            if (line.startsWith("(") && !line.startsWith("--")) {
+                dataLineIdx.add(i);
+            }
+        }
+
+        // 解析新记录：分为注释行、数据行两类
+        List<String> newLines = new ArrayList<>();
+        String[] newRawLines = newRecords.split("\n", -1);
+        for (String l : newRawLines) {
+            if (l.trim().isEmpty()) continue;
+            newLines.add(l);
+        }
+
+        if (dataLineIdx.isEmpty()) {
+            return "\n" + newRecords + ";\n\n";
+        }
+
+        // 1) 老数据中每个"2位年份前缀"最后一次出现的行索引
+        Map<String, Integer> prefixLastLineInOld = new HashMap<>();
+        for (int idx : dataLineIdx) {
+            String prefix = extractReaderNoPrefix(lines[idx]);
+            if (prefix != null) {
+                prefixLastLineInOld.put(prefix, idx);
+            }
+        }
+
+        // 2) 新记录按前缀分组；没有匹配前缀的放到"无匹配分组"（最终追加到末尾）
+        Map<String, List<String>> groupByPrefix = new LinkedHashMap<>();
+        List<String> noMatchLines = new ArrayList<>();
+        for (String nl : newLines) {
+            String trimmed = nl.trim();
+            if (!trimmed.startsWith("(")) {
+                // 注释或其他文本 —— 统一丢到 noMatchLines，最终整体放在末尾
+                noMatchLines.add(nl);
+                continue;
+            }
+            String prefix = extractReaderNoPrefix(nl);
+            if (prefix != null && prefixLastLineInOld.containsKey(prefix)) {
+                groupByPrefix.computeIfAbsent(prefix, k -> new ArrayList<>()).add(nl);
+            } else {
+                noMatchLines.add(nl);
+            }
+        }
+
+        // 3) 对每个已有前缀，把对应新记录插到"该前缀在老数据中最后一行之后"
+        //    为避免插入位移影响后续定位，按行号从大到小处理
+        List<Map.Entry<String, List<String>>> sortedGroups = new ArrayList<>(groupByPrefix.entrySet());
+        sortedGroups.sort((a, b) -> Integer.compare(
+                prefixLastLineInOld.get(b.getKey()),
+                prefixLastLineInOld.get(a.getKey())));
+
+        List<String> resultLines = new ArrayList<>(Arrays.asList(lines));
+
+        for (Map.Entry<String, List<String>> group : sortedGroups) {
+            int insertAfterLine = prefixLastLineInOld.get(group.getKey());
+            String originalLine = resultLines.get(insertAfterLine);
+            String originalTrim = originalLine.trim();
+
+            // 去掉原行末尾的逗号 / 分号
+            String coreLine;
+            if (originalTrim.endsWith(",")) {
+                coreLine = originalTrim.substring(0, originalTrim.length() - 1);
+            } else if (originalTrim.endsWith(");")) {
+                coreLine = originalTrim.substring(0, originalTrim.length() - 2) + ")";
+            } else if (originalTrim.endsWith(";")) {
+                coreLine = originalTrim.substring(0, originalTrim.length() - 1);
+            } else {
+                coreLine = originalTrim;
+            }
+
+            String indent = extractIndent(originalLine);
+            resultLines.set(insertAfterLine, indent + coreLine + ",");
+
+            List<String> groupLines = group.getValue();
+            int insertPos = insertAfterLine + 1;
+            for (int g = 0; g < groupLines.size(); g++) {
+                String gl = groupLines.get(g);
+                String trimmed = gl.trim();
+                String clean;
+                if (trimmed.endsWith(",")) {
+                    clean = trimmed.substring(0, trimmed.length() - 1);
+                } else if (trimmed.endsWith(");")) {
+                    clean = trimmed.substring(0, trimmed.length() - 2) + ")";
+                } else if (trimmed.endsWith(";")) {
+                    clean = trimmed.substring(0, trimmed.length() - 1);
+                } else {
+                    clean = trimmed;
+                }
+                resultLines.add(insertPos + g, indent + clean + ",");
+            }
+        }
+
+        // 4) 处理无匹配前缀的新记录 —— 追加到整个数据段末尾
+        if (!noMatchLines.isEmpty()) {
+            int lastDataIdx = -1;
+            for (int i = resultLines.size() - 1; i >= 0; i--) {
+                if (resultLines.get(i).trim().startsWith("(")) {
+                    lastDataIdx = i;
+                    break;
+                }
+            }
+            if (lastDataIdx < 0) {
+                return String.join("\n", resultLines) + "\n" + newRecords + ";\n";
+            }
+
+            String last = resultLines.get(lastDataIdx);
+            String lastTrim = last.trim();
+            String indent = extractIndent(last);
+            String core;
+            if (lastTrim.endsWith(",")) {
+                core = lastTrim.substring(0, lastTrim.length() - 1);
+            } else if (lastTrim.endsWith(");")) {
+                core = lastTrim.substring(0, lastTrim.length() - 2) + ")";
+            } else if (lastTrim.endsWith(";")) {
+                core = lastTrim.substring(0, lastTrim.length() - 1);
+            } else {
+                core = lastTrim;
+            }
+            resultLines.set(lastDataIdx, indent + core + ",");
+
+            int insertPos = lastDataIdx + 1;
+            List<String> dataOnly = new ArrayList<>();
+            for (String n : noMatchLines) {
+                if (n.trim().startsWith("(")) {
+                    dataOnly.add(n);
+                } else if (!n.trim().isEmpty()) {
+                    resultLines.add(insertPos, indent + n.trim());
+                    insertPos++;
+                }
+            }
+            for (int g = 0; g < dataOnly.size(); g++) {
+                String trimmed = dataOnly.get(g).trim();
+                String clean;
+                if (trimmed.endsWith(",")) {
+                    clean = trimmed.substring(0, trimmed.length() - 1);
+                } else if (trimmed.endsWith(");")) {
+                    clean = trimmed.substring(0, trimmed.length() - 2) + ")";
+                } else if (trimmed.endsWith(";")) {
+                    clean = trimmed.substring(0, trimmed.length() - 1);
+                } else {
+                    clean = trimmed;
+                }
+                if (g < dataOnly.size() - 1) {
+                    resultLines.add(insertPos + g, indent + clean + ",");
+                } else {
+                    resultLines.add(insertPos + g, indent + clean);
+                }
+            }
+        } else {
+            // 没有无匹配分组 —— 确保最后一行数据行不以逗号结尾
+            int lastDataIdx = -1;
+            for (int i = resultLines.size() - 1; i >= 0; i--) {
+                if (resultLines.get(i).trim().startsWith("(")) {
+                    lastDataIdx = i;
+                    break;
+                }
+            }
+            if (lastDataIdx >= 0) {
+                String last = resultLines.get(lastDataIdx);
+                String lastTrim = last.trim();
+                if (lastTrim.endsWith(",")) {
+                    resultLines.set(lastDataIdx, lastTrim.substring(0, lastTrim.length() - 1));
+                }
+            }
+        }
+
+        // 5) 重新拼接，并在段落末尾加 ");\n\n"
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < resultLines.size(); i++) {
+            String t = resultLines.get(i).trim();
+            if (t.equals(";") || t.isEmpty()) continue;
+            sb.append(resultLines.get(i)).append("\n");
+        }
+        String text = sb.toString();
+        while (text.endsWith("\n")) {
+            text = text.substring(0, text.length() - 1);
+        }
+        if (!text.trim().endsWith(";")) {
+            if (text.trim().endsWith(")")) {
+                int idx = text.lastIndexOf(")");
+                text = text.substring(0, idx + 1) + ";\n\n";
+            } else {
+                text = text + ";\n\n";
+            }
+        } else {
+            text = text + "\n\n";
+        }
+        return text;
+    }
+
+    private String extractIndent(String line) {
+        StringBuilder indent = new StringBuilder();
+        for (int ch = 0; ch < line.length(); ch++) {
+            char c = line.charAt(ch);
+            if (c == ' ' || c == '\t') {
+                indent.append(c);
+            } else {
+                break;
+            }
+        }
+        return indent.toString();
+    }
+
+    /**
+     * 从形如 "('2201...', '张三', ...)" 的行中，
+     * 提取第一个单引号里 reader_no 的前 2 位字符作为年份前缀。
+     */
+    private String extractReaderNoPrefix(String line) {
+        if (line == null) return null;
+        int first = line.indexOf("'");
+        if (first < 0) return null;
+        int second = line.indexOf("'", first + 1);
+        if (second <= first + 1) return null;
+        String readerNo = line.substring(first + 1, second);
+        if (readerNo.length() < 2) return null;
+        return readerNo.substring(0, 2);
     }
 
     // ========== 从 library_db.sql 删除指定记录 ==========
@@ -270,7 +518,7 @@ public class SqlExportUtil {
             writer.write("-- 4. 创建借阅记录表\n");
             writer.write("CREATE TABLE borrow_record (\n");
             writer.write("    borrow_id INT AUTO_INCREMENT PRIMARY KEY,\n");
-            writer.write("    reader_id INT,\n");
+            writer.write("    reader_no VARCHAR(20),\n");
             writer.write("    book_id INT,\n");
             writer.write("    borrow_time DATETIME,\n");
             writer.write("    due_time DATETIME,\n");
@@ -278,20 +526,20 @@ public class SqlExportUtil {
             writer.write("    status VARCHAR(20) DEFAULT '借出中',\n");
             writer.write("    overdue_days INT DEFAULT 0,\n");
             writer.write("    admin_id INT DEFAULT 0,\n");
-            writer.write("    FOREIGN KEY (reader_id) REFERENCES reader(reader_id),\n");
+            writer.write("    FOREIGN KEY (reader_no) REFERENCES reader(reader_no),\n");
             writer.write("    FOREIGN KEY (book_id) REFERENCES book(book_id)\n");
             writer.write(") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;\n\n");
 
             writer.write("-- 5. 创建通知表\n");
             writer.write("CREATE TABLE notice (\n");
             writer.write("    notice_id INT AUTO_INCREMENT PRIMARY KEY,\n");
-            writer.write("    reader_id INT,\n");
+            writer.write("    reader_no VARCHAR(20),\n");
             writer.write("    borrow_id INT,\n");
             writer.write("    content TEXT,\n");
             writer.write("    notice_type VARCHAR(50),\n");
             writer.write("    send_time DATETIME,\n");
             writer.write("    is_read INT DEFAULT 0,\n");
-            writer.write("    FOREIGN KEY (reader_id) REFERENCES reader(reader_id),\n");
+            writer.write("    FOREIGN KEY (reader_no) REFERENCES reader(reader_no),\n");
             writer.write("    FOREIGN KEY (borrow_id) REFERENCES borrow_record(borrow_id)\n");
             writer.write(") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;\n\n");
 
@@ -331,10 +579,10 @@ public class SqlExportUtil {
             List<BorrowRecord> borrows = dataService.getAllBorrowRecords();
             if (!borrows.isEmpty()) {
                 writer.write("-- 7. 插入借阅记录数据 (" + borrows.size() + "条)\n");
-                writer.write("INSERT INTO borrow_record (reader_id, book_id, borrow_time, due_time, return_time, status, overdue_days, admin_id) VALUES\n");
+                writer.write("INSERT INTO borrow_record (reader_no, book_id, borrow_time, due_time, return_time, status, overdue_days, admin_id) VALUES\n");
                 for (int i = 0; i < borrows.size(); i++) {
                     BorrowRecord br = borrows.get(i);
-                    writer.write("    (" + br.getReaderId() + ", " + br.getBookId() + ", " + formatDateTime(br.getBorrowTime()) + ", " + formatDateTime(br.getDueTime()) + ", " + formatDateTime(br.getReturnTime()) + ", '" + escapeSql(br.getStatus()) + "', " + (br.getOverdueDays() != null ? br.getOverdueDays() : 0) + ", " + (br.getAdminId() != null ? br.getAdminId() : 0) + ")");
+                    writer.write("    ('" + escapeSql(br.getReaderNo()) + "', " + br.getBookId() + ", " + formatDateTime(br.getBorrowTime()) + ", " + formatDateTime(br.getDueTime()) + ", " + formatDateTime(br.getReturnTime()) + ", '" + escapeSql(br.getStatus()) + "', " + (br.getOverdueDays() != null ? br.getOverdueDays() : 0) + ", " + (br.getAdminId() != null ? br.getAdminId() : 0) + ")");
                     if (i < borrows.size() - 1) {
                         writer.write(",\n");
                     } else {

@@ -93,4 +93,23 @@ public class ReaderServiceImpl implements ReaderService {
         int pageNum = (rowNumber - 1) / pageSize + 1;
         return Result.success(pageNum);
     }
+
+    // —— 12位学号规则相关 ——
+    @Override
+    public int countByClassPrefix(String prefix) {
+        if (prefix == null || prefix.isEmpty()) return 0;
+        return readerMapper.countByClassPrefix(prefix);
+    }
+
+    @Override
+    public int countByReaderNo(String readerNo) {
+        if (readerNo == null || readerNo.isEmpty()) return 0;
+        return readerMapper.countByReaderNo(readerNo);
+    }
+
+    @Override
+    public Reader findByReaderNo(String readerNo) {
+        if (readerNo == null || readerNo.isEmpty()) return null;
+        return readerMapper.selectByReaderNo(readerNo);
+    }
 }

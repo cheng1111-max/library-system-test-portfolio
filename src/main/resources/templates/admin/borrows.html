@@ -125,7 +125,7 @@
         <i class="fas fa-file-excel"></i> 导出 Excel
     </a>
 </div>
-    <div class="table-wrapper"><table id="borrowTable"><thead><tr><th>序号</th><th>读者</th><th>书名</th><th>借书日期</th><th>应还日期</th><th>状态</th><th>操作</th></tr></thead><tbody id="borrowTableBody"></tbody></table><div id="borrowPagination" class="pagination"></div></div></div></div>
+    <div class="table-wrapper"><table id="borrowTable"><thead><tr><th>序号</th><th>账号</th><th>读者</th><th>书名</th><th>借书日期</th><th>应还日期</th><th>状态</th><th>操作</th></tr></thead><tbody id="borrowTableBody"></tbody></table><div id="borrowPagination" class="pagination"></div></div></div></div>
 <div id="borrowModal" class="modal"><div class="modal-content"><h3><i class="fas fa-hand-holding-heart"></i> 借书</h3><div class="custom-select"><button type="button" class="custom-select-trigger" id="readerSelectTrigger" onclick="toggleDropdown('reader')">请选择读者</button><div class="custom-select-options" id="readerSelectOptions"></div></div><div class="custom-select"><button type="button" class="custom-select-trigger" id="bookSelectTrigger" onclick="toggleDropdown('book')">请选择图书</button><div class="custom-select-options" id="bookSelectOptions"></div></div><button class="btn btn-primary" onclick="doBorrow()">确认借书</button><button class="btn" onclick="closeBorrowModal()">取消</button></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
@@ -167,7 +167,7 @@ function loadRecords(keyword = '', pageNum = 1) {
             tbody.innerHTML = '';
 
             if (records.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 40px; color: #999;"><i class="fas fa-inbox"></i> 暂无借阅记录</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 40px; color: #999;"><i class="fas fa-inbox"></i> 暂无借阅记录</td></tr>';
                 return;
             }
 
@@ -179,17 +179,18 @@ function loadRecords(keyword = '', pageNum = 1) {
                 var record = records[i];
                 var row = tbody.insertRow();
                 row.insertCell(0).innerText = startNum + i;
-                row.insertCell(1).innerText = record.readerName || '-';
-                row.insertCell(2).innerText = record.bookName || '-';
-                row.insertCell(3).innerText = formatDate(record.borrowTime);
+                row.insertCell(1).innerText = record.readerNo || '-';
+                row.insertCell(2).innerText = record.readerName || '-';
+                row.insertCell(3).innerText = record.bookName || '-';
+                row.insertCell(4).innerText = formatDate(record.borrowTime);
 
                 var isBorrowed = record.status === '借出中' || record.status === 'Borrowed' || record.status === 'borrowed';
                 var isReturned = record.status === '已归还' || record.status === 'Returned' || record.status === 'returned';
                 var overdue = isBorrowed && isOverdue(record.dueTime);
                 if (overdue) {
-                    row.insertCell(4).innerHTML = '<span style="color:#f44336;">' + formatDate(record.dueTime) + '</span>';
+                    row.insertCell(5).innerHTML = '<span style="color:#f44336;">' + formatDate(record.dueTime) + '</span>';
                 } else {
-                    row.insertCell(4).innerText = formatDate(record.dueTime);
+                    row.insertCell(5).innerText = formatDate(record.dueTime);
                 }
 
                 var statusClass = 'status-borrowed';
@@ -201,12 +202,12 @@ function loadRecords(keyword = '', pageNum = 1) {
                     statusClass = 'status-overdue';
                     statusText = '逾期';
                 }
-                row.insertCell(5).innerHTML = '<span class="status-badge ' + statusClass + '">' + statusText + '</span>';
+                row.insertCell(6).innerHTML = '<span class="status-badge ' + statusClass + '">' + statusText + '</span>';
 
                 if (isBorrowed) {
-                    row.insertCell(6).innerHTML = '<button class="btn btn-warning" onclick="renewBook(' + record.borrowId + ')">续借</button> <button class="btn btn-success" onclick="returnBook(' + record.borrowId + ')">还书</button>';
+                    row.insertCell(7).innerHTML = '<button class="btn btn-warning" onclick="renewBook(' + record.borrowId + ')">续借</button> <button class="btn btn-success" onclick="returnBook(' + record.borrowId + ')">还书</button>';
                 } else {
-                    row.insertCell(6).innerHTML = '-';
+                    row.insertCell(7).innerHTML = '-';
                 }
             }
 

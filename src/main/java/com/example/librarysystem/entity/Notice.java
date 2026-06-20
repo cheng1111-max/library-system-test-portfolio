@@ -4,7 +4,7 @@ import java.util.Date;
 
 public class Notice {
     private Integer noticeId;
-    private Integer readerId;
+    private String readerNo;
     private Integer borrowId;
     private String content;
     private String noticeType;
@@ -12,9 +12,9 @@ public class Notice {
     private Integer isRead;
 
     public Notice() {}
-    public Notice(Integer noticeId, Integer readerId, Integer borrowId, String content, String noticeType, Date sendTime, Integer isRead) {
+    public Notice(Integer noticeId, String readerNo, Integer borrowId, String content, String noticeType, Date sendTime, Integer isRead) {
         this.noticeId = noticeId;
-        this.readerId = readerId;
+        this.readerNo = readerNo;
         this.borrowId = borrowId;
         this.content = content;
         this.noticeType = noticeType;
@@ -24,8 +24,8 @@ public class Notice {
 
     public Integer getNoticeId() { return noticeId; }
     public void setNoticeId(Integer noticeId) { this.noticeId = noticeId; }
-    public Integer getReaderId() { return readerId; }
-    public void setReaderId(Integer readerId) { this.readerId = readerId; }
+    public String getReaderNo() { return readerNo; }
+    public void setReaderNo(String readerNo) { this.readerNo = readerNo; }
     public Integer getBorrowId() { return borrowId; }
     public void setBorrowId(Integer borrowId) { this.borrowId = borrowId; }
     public String getContent() { return content; }

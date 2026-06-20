@@ -6,7 +6,7 @@ import java.util.List;
 @Mapper
 public interface NoticeMapper {
     List<Notice> selectAll();
-    List<Notice> selectByReaderId(@Param("readerId") Integer readerId);
+    List<Notice> selectByReaderNo(@Param("readerNo") String readerNo);
     int insert(Notice notice);
     int update(Notice notice);
     int deleteById(Integer noticeId);

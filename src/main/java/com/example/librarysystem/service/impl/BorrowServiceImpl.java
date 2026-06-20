@@ -53,7 +53,7 @@ public class BorrowServiceImpl implements BorrowService {
             return Result.fail("图书库存不足，无法借阅");
         }
 
-        List<BorrowRecord> readerBorrows = borrowRecordMapper.selectByReaderId(readerId);
+        List<BorrowRecord> readerBorrows = borrowRecordMapper.selectByReaderNo(reader.getReaderNo());
         long currentBorrowCount = readerBorrows.stream()
                 .filter(b -> "借出中".equals(b.getStatus()))
                 .count();
@@ -141,7 +141,7 @@ public class BorrowServiceImpl implements BorrowService {
         reminder.append("已向 ").append(overdueRecords.size()).append(" 位读者发送逾期提醒：\n");
 
         for (BorrowRecord record : overdueRecords) {
-            Reader reader = readerMapper.selectById(record.getReaderId());
+            Reader reader = readerMapper.selectByReaderNo(record.getReaderNo());
             Book book = bookMapper.selectById(record.getBookId());
 
             long overdueDays = (new Date().getTime() - record.getDueTime().getTime()) / (1000 * 60 * 60 * 24);
@@ -151,7 +151,7 @@ public class BorrowServiceImpl implements BorrowService {
                     overdueDays);
 
             Notice notice = new Notice();
-            notice.setReaderId(record.getReaderId());
+            notice.setReaderNo(record.getReaderNo());
             notice.setBorrowId(record.getBorrowId());
             notice.setContent(content);
             notice.setNoticeType("逾期提醒");

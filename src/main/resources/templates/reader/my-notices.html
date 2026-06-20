@@ -32,6 +32,9 @@
         .type-overdue { background: #ffebee; color: #f44336; }
         .notice-content { color: #333; font-size: 14px; line-height: 1.6; margin: 8px 0; }
         .notice-time { color: #999; font-size: 12px; }
+        .notice-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
+        .btn-know { background: #667eea; color: white; border: none; padding: 5px 12px; border-radius: 4px; font-size: 12px; cursor: pointer; }
+        .btn-know:hover { background: #5a6fd6; }
         .empty { text-align: center; padding: 60px 20px; color: #999; }
         .empty i { font-size: 48px; margin-bottom: 15px; color: #ddd; }
         .badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; background: #f44336; color: white; font-size: 11px; border-radius: 9px; padding: 0 5px; margin-left: 5px; }
@@ -200,7 +203,7 @@
                 var typeClass = getTypeClass(n.noticeType);
                 var typeIcon = getTypeIcon(n.noticeType);
 
-                container.innerHTML += '<div class="notice-item ' + (isUnread ? 'unread' : '') + '">' +
+                container.innerHTML += '<div class="notice-item ' + (isUnread ? 'unread' : '') + '" id="notice-' + n.noticeId + '">' +
                     '<div class="notice-header">' +
                     '<span class="notice-type ' + typeClass + '">' +
                     '<i class="fas ' + typeIcon + '"></i> ' + n.noticeType +
@@ -208,7 +211,10 @@
                     (isUnread ? '<span style="color:#667eea;font-size:12px;">未读</span>' : '<span style="color:#999;font-size:12px;">已读</span>') +
                     '</div>' +
                     '<div class="notice-content">' + n.content + '</div>' +
-                    '<div class="notice-time"><i class="far fa-clock"></i> ' + formatDate(n.noticeId) + '</div>' +
+                    '<div class="notice-time"><i class="far fa-clock"></i> ' + formatDate(n.sendTime) + '</div>' +
+                    '<div class="notice-actions">' +
+                    (isUnread ? '<button class="btn-know" onclick="markAsRead(' + n.noticeId + ')">已知晓</button>' : '') +
+                    '</div>' +
                     '</div>';
             });
 
@@ -220,6 +226,40 @@
         }).catch(function(err) {
             console.error('加载通知失败:', err);
             document.getElementById('noticeList').innerHTML = '<div class="empty"><i class="fas fa-exclamation-triangle"></i><div>加载失败</div></div>';
+        });
+    }
+
+    function markAsRead(noticeId) {
+        axios.put('/reader/my-notices/read/' + noticeId).then(function(res) {
+            if (res.data.code === 200) {
+                var noticeItem = document.getElementById('notice-' + noticeId);
+                if (noticeItem) {
+                    noticeItem.classList.remove('unread');
+                    noticeItem.querySelector('.notice-actions').innerHTML = '';
+                    var statusSpan = noticeItem.querySelector('.notice-header span:last-child');
+                    if (statusSpan) {
+                        statusSpan.textContent = '已读';
+                        statusSpan.style.color = '#999';
+                    }
+                    var badge = document.getElementById('unreadBadge');
+                    if (badge && badge.style.display !== 'none') {
+                        var count = parseInt(badge.textContent);
+                        if (count > 0) {
+                            count--;
+                            if (count === 0) {
+                                badge.style.display = 'none';
+                            } else {
+                                badge.textContent = count;
+                            }
+                        }
+                    }
+                    showSuccess('已标记为已读');
+                }
+            } else {
+                showError(res.data.message || '操作失败');
+            }
+        }).catch(function(err) {
+            showError('操作失败');
         });
     }
 

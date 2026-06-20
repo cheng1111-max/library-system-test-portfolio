@@ -4,7 +4,7 @@
 <mapper namespace="com.example.librarysystem.mapper.ReaderMapper">
 
     <select id="selectAll" resultType="com.example.librarysystem.entity.Reader">
-        select * from reader
+        select * from reader order by reader_no asc
     </select>
 
     <select id="selectById" parameterType="java.lang.Integer" resultType="com.example.librarysystem.entity.Reader">
@@ -41,7 +41,7 @@
                 and (reader_name like concat('%', #{keyword}, '%') or reader_no like concat('%', #{keyword}, '%'))
             </if>
         </where>
-        order by reader_id asc
+        order by reader_no asc
         limit #{offset}, #{size}
     </select>
 
@@ -62,6 +62,21 @@
                 and (reader_name like concat('%', #{keyword}, '%') or reader_no like concat('%', #{keyword}, '%'))
             </if>
         </where>
+    </select>
+
+    <!-- 统计同一班级内已有读者数量（学号前10位相同=同年份同专业同班级） -->
+    <select id="countByClassPrefix" parameterType="java.lang.String" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM reader WHERE reader_no LIKE CONCAT(#{prefix}, '%') AND LENGTH(reader_no) = 12
+    </select>
+
+    <!-- 检查学号是否已存在 -->
+    <select id="countByReaderNo" parameterType="java.lang.String" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM reader WHERE reader_no = #{readerNo}
+    </select>
+
+    <!-- 根据学号查找读者 -->
+    <select id="selectByReaderNo" parameterType="java.lang.String" resultType="com.example.librarysystem.entity.Reader">
+        select * from reader where reader_no = #{readerNo} limit 1
     </select>
 
 </mapper>
