@@ -351,38 +351,105 @@ function closeBookDetailModal() {
         });
     }
 
-    function saveBook() {
-        let book = {
-            bookId: document.getElementById('bookId').value || null,
-            bookName: document.getElementById('bookName').value,
-            author: document.getElementById('bookAuthor').value,
-            publisher: document.getElementById('bookPublisher').value,
-            category: document.getElementById('bookCategory').value,
-            isbn: document.getElementById('bookIsbn').value,
-            availableStock: parseInt(document.getElementById('bookStock').value) || 1
-        };
-        if(!book.bookName || !book.author) return showWarning('请填写书名和作者');
-        let url = book.bookId ? '/admin/books/update' : '/admin/books/add';
-        let method = book.bookId ? 'put' : 'post';
-        axios[method](url, book).then(function(res) {
-            closeModal();
-            if (!book.bookId && res && res.data && res.data.code === 200 && res.data.data && res.data.data.bookId) {
-                var keyword = document.getElementById('keyword') ? document.getElementById('keyword').value : '';
-                axios.get('/admin/books/find-page', {
-                    params: { bookId: res.data.data.bookId, keyword: keyword, pageSize: 10 }
-                }).then(function(pageRes) {
-                    if (pageRes.data.code === 200) {
-                        loadBooks(keyword, pageRes.data.data);
-                    } else {
-                        loadBooks(keyword, 1);
-                    }
-                });
-            } else {
-                loadBooks();
-            }
-            showSuccess(book.bookId ? '修改成功' : '新增成功');
-        });
+function saveBook() {
+    // 1. 获取表单值并去除首尾空格
+    var bookId = document.getElementById('bookId').value || null;
+    var bookName = document.getElementById('bookName').value.trim();
+    var author = document.getElementById('bookAuthor').value.trim();
+    var publisher = document.getElementById('bookPublisher').value.trim();
+    var category = document.getElementById('bookCategory').value.trim();
+    var isbn = document.getElementById('bookIsbn').value.trim();
+    var stock = parseInt(document.getElementById('bookStock').value);
+
+    // 2. 必填校验：书名（1~100字符）
+    if (!bookName) {
+        showWarning('请填写书名');
+        return;
     }
+    if (bookName.length > 100) {
+        showWarning('书名不能超过100个字符');
+        return;
+    }
+
+    // 3. 必填校验：作者（1~50字符）
+    if (!author) {
+        showWarning('请填写作者');
+        return;
+    }
+    if (author.length > 50) {
+        showWarning('作者名不能超过50个字符');
+        return;
+    }
+
+    // 4. 出版社（可选，最多50字符）
+    if (publisher && publisher.length > 50) {
+        showWarning('出版社名称不能超过50个字符');
+        return;
+    }
+
+    // 5. 分类（可选，最多30字符）
+    if (category && category.length > 30) {
+        showWarning('分类名称不能超过30个字符');
+        return;
+    }
+
+    // 6. ISBN 格式校验（核心）
+    if (isbn) {
+        // 先去除所有连字符
+        var cleanIsbn = isbn.replace(/-/g, '');
+        // 长度校验：10~20位（不含连字符）
+        if (cleanIsbn.length < 10 || cleanIsbn.length > 20) {
+            showWarning('ISBN 长度必须在 10~20 位之间（不含连字符）');
+            return;
+        }
+        // 字符校验：只能包含数字和字母 X（大小写均可）
+        if (!/^[0-9Xx]+$/.test(cleanIsbn)) {
+            showWarning('ISBN 只能包含数字和字母 X（不区分大小写）');
+            return;
+        }
+    }
+
+    // 7. 库存校验（必须 >= 0）
+    if (isNaN(stock) || stock < 0) {
+        showWarning('库存数量不能小于0');
+        return;
+    }
+
+    // 8. 组装数据对象
+    var book = {
+        bookId: bookId,
+        bookName: bookName,
+        author: author,
+        publisher: publisher || null,
+        category: category || null,
+        isbn: isbn || null,
+        availableStock: stock
+    };
+
+    // 9. 发送请求（保持原有逻辑不变）
+    var url = book.bookId ? '/admin/books/update' : '/admin/books/add';
+    var method = book.bookId ? 'put' : 'post';
+    axios[method](url, book).then(function(res) {
+        closeModal();
+        if (!book.bookId && res && res.data && res.data.code === 200 && res.data.data && res.data.data.bookId) {
+            var keyword = document.getElementById('keyword') ? document.getElementById('keyword').value : '';
+            axios.get('/admin/books/find-page', {
+                params: { bookId: res.data.data.bookId, keyword: keyword, pageSize: 10 }
+            }).then(function(pageRes) {
+                if (pageRes.data.code === 200) {
+                    loadBooks(keyword, pageRes.data.data);
+                } else {
+                    loadBooks(keyword, 1);
+                }
+            });
+        } else {
+            loadBooks();
+        }
+        showSuccess(book.bookId ? '修改成功' : '新增成功');
+    }).catch(function(err) {
+        showError('操作失败：' + (err.response?.data?.message || err.message));
+    });
+}
 
     function deleteBook(id) {
         if(confirm('确定删除？')) {
