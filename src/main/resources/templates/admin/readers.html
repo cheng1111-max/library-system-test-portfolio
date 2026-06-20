@@ -114,6 +114,7 @@
     <div class="search-box">
         <input type="text" id="keyword" placeholder="搜索账号、姓名或手机号..." onkeypress="if(event.key === 'Enter') searchReaders()">
         <button class="btn btn-primary" onclick="searchReaders()"><i class="fas fa-search"></i> 搜索</button>
+        <button class="btn btn-secondary" onclick="clearSearch()"><i class="fas fa-times"></i> 清空</button>
         <button class="btn btn-primary" onclick="showAddModal()"><i class="fas fa-plus"></i> 新增读者</button>
         <a href="/reader/export" class="btn btn-success" style="text-decoration: none; margin-left: 10px;">
             <i class="fas fa-file-excel"></i> 导出 Excel
@@ -368,7 +369,8 @@ function jumpToReaderPage(keyword) {
             showError('保存失败：' + (err.response?.data?.message || err.message));
         });
     }
-function clearSearch() {
+
+  function clearSearch() {
     document.getElementById('keyword').value = '';
     loadReaders();
 }
