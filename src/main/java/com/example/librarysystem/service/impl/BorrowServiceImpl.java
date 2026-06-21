@@ -93,7 +93,7 @@ public class BorrowServiceImpl implements BorrowService {
             return Result.fail("该图书已归还，无需重复操作");
         }
 
-        borrowRecord.setStatus("已归还");  // ✅ 改为字符串
+        borrowRecord.setStatus("已归还");
         borrowRecord.setReturnTime(new Date());
         borrowRecordMapper.update(borrowRecord);
 

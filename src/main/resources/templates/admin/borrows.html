@@ -121,9 +121,11 @@
     <button class="btn btn-secondary" onclick="clearSearch()"><i class="fas fa-times"></i> 清空</button>
     <button class="btn btn-primary" onclick="showBorrowModal()"><i class="fas fa-hand-holding"></i> 借书</button>
     <button class="btn btn-warning" onclick="remindOverdue()"><i class="fas fa-bell"></i> 一键逾期提醒</button>
+    <!-- 导出 Excel 按钮暂时注释（后端导出功能有问题，待修复后取消注释
     <a href="/admin/borrows/export" class="btn btn-success" style="text-decoration: none; margin-left: 10px;">
         <i class="fas fa-file-excel"></i> 导出 Excel
     </a>
+    -->
 </div>
     <div class="table-wrapper"><table id="borrowTable"><thead><tr><th>序号</th><th>账号</th><th>读者</th><th>书名</th><th>借书日期</th><th>应还日期</th><th>状态</th><th>操作</th></tr></thead><tbody id="borrowTableBody"></tbody></table><div id="borrowPagination" class="pagination"></div></div></div></div>
 <div id="borrowModal" class="modal"><div class="modal-content"><h3><i class="fas fa-hand-holding-heart"></i> 借书</h3><div class="custom-select"><button type="button" class="custom-select-trigger" id="readerSelectTrigger" onclick="toggleDropdown('reader')">请选择读者</button><div class="custom-select-options" id="readerSelectOptions"></div></div><div class="custom-select"><button type="button" class="custom-select-trigger" id="bookSelectTrigger" onclick="toggleDropdown('book')">请选择图书</button><div class="custom-select-options" id="bookSelectOptions"></div></div><button class="btn btn-primary" onclick="doBorrow()">确认借书</button><button class="btn" onclick="closeBorrowModal()">取消</button></div></div>

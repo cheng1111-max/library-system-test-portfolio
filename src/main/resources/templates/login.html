@@ -202,17 +202,29 @@ body {
         errorMsg.style.display = 'none';
         try {
             const formData = new URLSearchParams();
-            let response;
+            let response, targetUrl;
             if(loginType === 'admin') {
                 formData.append('adminAccount', acc);
                 formData.append('password', pwdVal);
                 response = await axios.post('/admin/login', formData, { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
-                if(response.data.code === 200) window.location.href = '/admin/index';
+                targetUrl = '/admin/index';
             } else {
                 formData.append('readerAccount', acc);
                 formData.append('password', pwdVal);
                 response = await axios.post('/reader/login', formData, { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
-                if(response.data.code === 200) window.location.href = '/reader/index';
+                targetUrl = '/reader/index';
+            }
+            if(response.data.code === 200) {
+                // 保存服务器返回的 token（每个登录会话唯一，支持同一浏览器多标签页登录不同账号）
+                var token = response.data.data && response.data.data.token;
+                if (token) {
+                    sessionStorage.setItem('library_token', token); // 当前标签页专用
+                    localStorage.setItem('library_token', token);   // 跨标签页备用
+                    window.location.href = targetUrl + '?token=' + encodeURIComponent(token);
+                } else {
+                    window.location.href = targetUrl;
+                }
+                return;
             }
             errorMsg.textContent = response.data.message || '登录失败';
             errorMsg.style.display = 'block';

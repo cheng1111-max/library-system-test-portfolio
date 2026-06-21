@@ -1,6 +1,7 @@
 package com.example.librarysystem.controller;
 
 import com.example.librarysystem.utils.Result;
+import com.example.librarysystem.utils.TokenManager;
 import com.example.librarysystem.entity.Admin;
 import com.example.librarysystem.entity.Book;
 import com.example.librarysystem.entity.BorrowRecord;
@@ -27,6 +28,21 @@ public class AdminController {
     @Autowired
     private DataService dataService;
 
+    @Autowired
+    private TokenManager tokenManager;
+
+    /**
+     * 从请求中解析 token，再获取当前管理员信息
+     * 优先 token，其次 session，都没有返回 null
+     */
+    private Admin getCurrentAdmin(String token) {
+        if (token != null && !token.isEmpty()) {
+            Object obj = tokenManager.getAdminUser(token);
+            if (obj instanceof Admin) return (Admin) obj;
+        }
+        return null;
+    }
+
     @PostMapping("/login")
     @ResponseBody
     public Result<?> login(@RequestParam String adminAccount,
@@ -35,20 +51,31 @@ public class AdminController {
         log.info("管理员登录请求：{}", adminAccount);
         Admin admin = adminService.login(adminAccount, password);
         if (admin != null) {
+            // 生成独立的管理员 token（和读者 token 不一样）
+            String token = tokenManager.createAdminToken(admin);
             session.setAttribute("admin", admin);
-            return Result.success("登录成功");
+            Map<String, Object> data = new HashMap<>();
+            data.put("token", token);
+            data.put("admin", admin);
+            return Result.success(data);
         } else {
             return Result.fail("账号或密码错误");
         }
     }
 
     @GetMapping("/index")
-    public String index(HttpSession session, Model model) {
-        Admin admin = (Admin) session.getAttribute("admin");
+    public String index(@RequestParam(required = false) String token,
+                        @RequestHeader(value = "Authorization", required = false) String authHeader,
+                        HttpSession session, Model model) {
+        String t = TokenManager.extractToken(authHeader, null, token);
+        Admin admin = getCurrentAdmin(t);
+        if (admin == null) admin = (Admin) session.getAttribute("admin");
+
         if (admin == null) {
             return "redirect:/login";
         }
         model.addAttribute("admin", admin);
+        model.addAttribute("token", t);
 
         Map<String, Object> stats = getDashboardStats();
         model.addAttribute("stats", stats);
@@ -57,7 +84,11 @@ public class AdminController {
     }
 
     @GetMapping("/logout")
-    public String logout(HttpSession session) {
+    public String logout(@RequestParam(required = false) String token,
+                         @RequestHeader(value = "Authorization", required = false) String authHeader,
+                         HttpSession session) {
+        String t = TokenManager.extractToken(authHeader, null, token);
+        if (t != null) tokenManager.removeToken(t);
         session.removeAttribute("admin");
         return "redirect:/login";
     }
@@ -124,19 +155,16 @@ public class AdminController {
     private List<Map<String, Object>> getBorrowRanking() {
         List<BorrowRecord> allRecords = dataService.getAllBorrowRecords();
 
-        // 统计每本书的借阅次数
         Map<Integer, Integer> bookBorrowCount = new HashMap<>();
         for (BorrowRecord record : allRecords) {
             int bookId = record.getBookId();
             bookBorrowCount.put(bookId, bookBorrowCount.getOrDefault(bookId, 0) + 1);
         }
 
-        // 获取所有图书信息
         List<Book> allBooks = dataService.getAllBooks();
         Map<Integer, Book> bookMap = allBooks.stream()
                 .collect(Collectors.toMap(Book::getBookId, b -> b, (a, b) -> a));
 
-        // 构建排行榜列表
         List<Map<String, Object>> ranking = new ArrayList<>();
         for (Map.Entry<Integer, Integer> entry : bookBorrowCount.entrySet()) {
             Book book = bookMap.get(entry.getKey());
@@ -150,7 +178,6 @@ public class AdminController {
             }
         }
 
-        // 按借阅次数降序排序，取前5
         ranking.sort((a, b) -> (int) b.get("borrowCount") - (int) a.get("borrowCount"));
         return ranking.size() > 5 ? ranking.subList(0, 5) : ranking;
     }

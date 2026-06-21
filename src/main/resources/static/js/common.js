@@ -416,3 +416,96 @@ function loadTheme() {
 
 // 初始化时加载主题
 loadTheme();
+
+// ========== Token 相关：支持同一浏览器同时登录多个账号 ==========
+// 存储结构：
+//   localStorage.ls_token = "xxx"   (当前标签页使用)
+//   注意：localStorage 是同域名共享的，所以我们支持通过 URL ?token=xxx 来携带 token
+//   优先顺序：URL 参数 > Authorization header > localStorage
+
+function setToken(token) {
+    if (token) {
+        localStorage.setItem('library_token', token);
+        // 也存到 sessionStorage 供当前会话使用
+        sessionStorage.setItem('library_token', token);
+    }
+}
+
+function getToken() {
+    // 1. 从 URL 参数读取（支持 ?token=xxx）
+    var urlParams = new URLSearchParams(window.location.search);
+    var urlToken = urlParams.get('token');
+    if (urlToken && urlToken.trim() !== '') return urlToken.trim();
+
+    // 2. 从 sessionStorage 读取（当前标签页）
+    var sessionToken = sessionStorage.getItem('library_token');
+    if (sessionToken) return sessionToken;
+
+    // 3. 从 localStorage 读取（跨标签页）
+    return localStorage.getItem('library_token');
+}
+
+function clearToken() {
+    localStorage.removeItem('library_token');
+    sessionStorage.removeItem('library_token');
+}
+
+/**
+ * 给 URL 拼上 token 参数，跳转到带 token 的页面
+ * 示例：buildUrl('/reader/index') → '/reader/index?token=xxx'
+ */
+function buildAuthUrl(url) {
+    var token = getToken();
+    if (!token) return url;
+    var sep = url.indexOf('?') >= 0 ? '&' : '?';
+    return url + sep + 'token=' + encodeURIComponent(token);
+}
+
+/**
+ * 页面跳转时自动带上 token（解决多标签页问题）
+ * 例：redirectWithToken('/reader/index')
+ */
+function redirectWithToken(url) {
+    window.location.href = buildAuthUrl(url);
+}
+
+/**
+ * 页面加载后：自动给所有站内链接补上 token 参数
+ * 解决：在读者端页面之间跳转时，token 跟着走；不同标签页不互相覆盖
+ */
+function autoAppendTokenToLinks() {
+    var token = getToken();
+    if (!token) return;
+
+    // 给页面内所有站内链接补上 ?token=xxx（只处理本系统链接，排除 http/https 外链）
+    document.querySelectorAll('a[href]').forEach(function(a) {
+        var href = a.getAttribute('href');
+        if (!href) return;
+        // 只处理：/xxx/ 开头或 /xxx 开头的相对路径
+        if (href.indexOf('/') !== 0 || href.indexOf('//') === 0) return;
+        // 跳过已经有 token 的链接
+        if (href.indexOf('token=') >= 0) return;
+        // 跳过外链图片、css、js
+        if (/\.(png|jpg|jpeg|gif|svg|css|js|ico)(\?|$)/i.test(href)) return;
+        var sep = href.indexOf('?') >= 0 ? '&' : '?';
+        a.setAttribute('href', href + sep + 'token=' + encodeURIComponent(token));
+    });
+
+    // 给所有 onclick="location.href='xxx'" 形式的跳转也补上
+    document.querySelectorAll('[onclick]').forEach(function(el) {
+        var code = el.getAttribute('onclick') || '';
+        var match = code.match(/location\.href\s*=\s*['"]([^'"]+)['"]/);
+        if (match && match[1] && match[1].indexOf('/') === 0 && match[1].indexOf('token=') < 0) {
+            var sep = match[1].indexOf('?') >= 0 ? '&' : '?';
+            var newHref = match[1] + sep + 'token=' + encodeURIComponent(token);
+            el.setAttribute('onclick', "location.href='" + newHref + "'");
+        }
+    });
+}
+
+// 页面加载完成后自动执行
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', autoAppendTokenToLinks);
+} else {
+    autoAppendTokenToLinks();
+}

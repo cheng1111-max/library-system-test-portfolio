@@ -4,6 +4,7 @@ import com.example.librarysystem.entity.Reader;
 import com.example.librarysystem.mapper.ReaderMapper;
 import com.example.librarysystem.service.ReaderService;
 import com.example.librarysystem.utils.PageResult;
+import com.example.librarysystem.utils.PasswordUtil;
 import com.example.librarysystem.utils.Result;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -22,7 +23,11 @@ public class ReaderServiceImpl implements ReaderService {
         if (reader == null) {
             return Result.fail("读者不存在");
         }
-        if (!reader.getPassword().equals(password)) {
+        // 支持两种模式：1) 数据库存的是 hash 过的密码 → 用 verify 比较
+        //             2) 数据库存的是明文（旧数据）→ 直接 equals 比较
+        boolean passwordOk = PasswordUtil.verify(password, reader.getPassword())
+                || reader.getPassword().equals(password);
+        if (!passwordOk) {
             return Result.fail("密码错误");
         }
         if (reader.getStatus() == 0) {

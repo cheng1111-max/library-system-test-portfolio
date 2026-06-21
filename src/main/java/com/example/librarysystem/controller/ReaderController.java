@@ -1,7 +1,9 @@
 package com.example.librarysystem.controller;
 
 import com.example.librarysystem.service.DataService;
+import com.example.librarysystem.utils.PasswordUtil;
 import com.example.librarysystem.utils.Result;
+import com.example.librarysystem.utils.TokenManager;
 import com.example.librarysystem.entity.Book;
 import com.example.librarysystem.entity.BorrowRecord;
 import com.example.librarysystem.entity.Reader;
@@ -39,40 +41,40 @@ public class ReaderController {
     @Autowired
     private com.example.librarysystem.utils.SqlExportUtil sqlExportUtil;
 
-    // ========== 读者端（前台） ==========
+    @Autowired
+    private TokenManager tokenManager;
+
+    // ========== 读者端（前台）==========
 
     @PostMapping("/login")
     @ResponseBody
     public Result login(@RequestParam String readerAccount,
-                        @RequestParam String password,
-                        HttpSession session) {
+                        @RequestParam String password) {
         log.info("读者登录请求：{}", readerAccount);
 
-        // 从数据库获取真实读者信息（用 readerNo 匹配账号）
         List<Reader> allReaders = dataService.getAllReaders();
-
-        //=================调试============================================
-        log.info("数据库中共有 {} 位读者", allReaders.size());  // ✅ 添加
-        log.info("第一位读者账号：{}", allReaders.isEmpty() ? "无" : allReaders.get(0).getReaderNo());  // ✅ 添加
-        //=========================调试结束=====================================
-
 
         Reader reader = allReaders.stream()
                 .filter(r -> readerAccount.equals(r.getReaderNo()))
                 .findFirst()
                 .orElse(null);
 
-        //====================调试========================================
-        log.info("匹配到的读者：{}", reader != null ? reader.getReaderName() : "null");  // ✅ 添加
-        //==========================调试结束==============================
-
-        if (reader != null && password.equals(reader.getPassword())) {
-            // 添加状态检查
-            if (reader.getStatus() == 0) {
-                return Result.fail("账号已被禁用，请联系管理员");
+        if (reader != null) {
+            // 用 PasswordUtil 验证密码（支持明文旧数据和 hash 新数据）
+            boolean passwordOk = PasswordUtil.verify(password, reader.getPassword())
+                    || reader.getPassword().equals(password);
+            if (passwordOk) {
+                if (reader.getStatus() == 0) {
+                    return Result.fail("账号已被禁用，请联系管理员");
+                }
+                // 关键：生成 token，不同浏览器/标签页拿到的 token 都不一样
+                String token = tokenManager.createReaderToken(reader);
+                log.info("读者登录成功：{}，token={}", reader.getReaderName(), token.substring(0, 8) + "...");
+                java.util.Map<String, Object> data = new java.util.HashMap<>();
+                data.put("token", token);
+                data.put("reader", reader);
+                return Result.success(data);
             }
-            session.setAttribute("reader", reader);
-            return Result.success("登录成功");
         }
 
         // 备用：写死测试账号
@@ -82,25 +84,48 @@ public class ReaderController {
             mockReader.setReaderNo("reader001");
             mockReader.setReaderName("张三");
             mockReader.setStatus(1);
-            session.setAttribute("reader", mockReader);
-            return Result.success("登录成功");
+            String token = tokenManager.createReaderToken(mockReader);
+            java.util.Map<String, Object> data = new java.util.HashMap<>();
+            data.put("token", token);
+            data.put("reader", mockReader);
+            return Result.success(data);
         }
 
         return Result.fail("账号或密码错误");
     }
 
+    /**
+     * 从请求中提取 token，解析出当前读者
+     * 失败返回 null
+     */
+    private Reader getCurrentReader(String token) {
+        if (token == null || token.isEmpty()) return null;
+        Object obj = tokenManager.getReaderUser(token);
+        return (obj instanceof Reader) ? (Reader) obj : null;
+    }
+
     @GetMapping("/index")
-    public String index(HttpSession session, Model model) {
-        Reader reader = (Reader) session.getAttribute("reader");
+    public String index(@RequestParam(required = false) String token,
+                        @RequestHeader(value = "Authorization", required = false) String authHeader,
+                        HttpSession session, Model model) {
+        // 优先使用 token，其次 session（兼容旧代码）
+        Reader reader = getCurrentReader(TokenManager.extractToken(authHeader, null, token));
+        if (reader == null) reader = (Reader) session.getAttribute("reader");
+
         if (reader == null) {
             return "redirect:/login";
         }
         model.addAttribute("reader", reader);
+        model.addAttribute("token", TokenManager.extractToken(authHeader, null, token));
         return "reader/index";
     }
 
     @GetMapping("/logout")
-    public String logout(HttpSession session) {
+    public String logout(@RequestParam(required = false) String token,
+                         @RequestHeader(value = "Authorization", required = false) String authHeader,
+                         HttpSession session) {
+        String t = TokenManager.extractToken(authHeader, null, token);
+        if (t != null) tokenManager.removeToken(t);
         session.removeAttribute("reader");
         return "redirect:/login";
     }
@@ -224,7 +249,8 @@ public class ReaderController {
 
             // —— 3. 其他默认值 & 写入 ——
             reader.setStatus(1);
-            reader.setPassword("123456");
+            // ✅ 默认密码 123456 用 MD5 加盐加密后再存
+            reader.setPassword(PasswordUtil.hash("123456"));
             if (isTeacher) {
                 reader.setCreateTime(new java.util.Date());
             } else {
@@ -290,7 +316,8 @@ public class ReaderController {
         if (reader == null) {
             return Result.fail("读者不存在");
         }
-        reader.setPassword("123456");
+        // ✅ 重置为 123456 的 MD5 加盐加密值
+        reader.setPassword(PasswordUtil.hash("123456"));
         dataService.updateReader(reader);
         log.info("重置密码：{}", reader.getReaderNo());
         return Result.success("密码已重置为123456");
@@ -299,12 +326,16 @@ public class ReaderController {
     // ========== 读者端功能 ==========
 
     @GetMapping("/books")
-    public String booksPage(HttpSession session, Model model) {
-        Reader reader = (Reader) session.getAttribute("reader");
+    public String booksPage(@RequestParam(required = false) String token,
+                            @RequestHeader(value = "Authorization", required = false) String authHeader,
+                            HttpSession session, Model model) {
+        Reader reader = getCurrentReader(TokenManager.extractToken(authHeader, null, token));
+        if (reader == null) reader = (Reader) session.getAttribute("reader");
         if (reader == null) {
             return "redirect:/login";
         }
         model.addAttribute("reader", reader);
+        model.addAttribute("token", TokenManager.extractToken(authHeader, null, token));
         return "reader/books";
     }
 
@@ -317,19 +348,26 @@ public class ReaderController {
     }
 
     @GetMapping("/my-borrows")
-    public String myBorrowsPage(HttpSession session, Model model) {
-        Reader reader = (Reader) session.getAttribute("reader");
+    public String myBorrowsPage(@RequestParam(required = false) String token,
+                                @RequestHeader(value = "Authorization", required = false) String authHeader,
+                                HttpSession session, Model model) {
+        Reader reader = getCurrentReader(TokenManager.extractToken(authHeader, null, token));
+        if (reader == null) reader = (Reader) session.getAttribute("reader");
         if (reader == null) {
             return "redirect:/login";
         }
         model.addAttribute("reader", reader);
+        model.addAttribute("token", TokenManager.extractToken(authHeader, null, token));
         return "reader/my-borrows";
     }
 
     @GetMapping("/my-borrows/list")
     @ResponseBody
-    public Result getMyBorrows(HttpSession session) {
-        Reader reader = (Reader) session.getAttribute("reader");
+    public Result getMyBorrows(@RequestParam(required = false) String token,
+                               @RequestHeader(value = "Authorization", required = false) String authHeader,
+                               HttpSession session) {
+        Reader reader = getCurrentReader(TokenManager.extractToken(authHeader, null, token));
+        if (reader == null) reader = (Reader) session.getAttribute("reader");
         if (reader == null) {
             return Result.fail("请先登录");
         }
@@ -340,19 +378,26 @@ public class ReaderController {
     // ========== 个人信息管理 ==========
 
     @GetMapping("/profile")
-    public String profilePage(HttpSession session, Model model) {
-        Reader reader = (Reader) session.getAttribute("reader");
+    public String profilePage(@RequestParam(required = false) String token,
+                              @RequestHeader(value = "Authorization", required = false) String authHeader,
+                              HttpSession session, Model model) {
+        Reader reader = getCurrentReader(TokenManager.extractToken(authHeader, null, token));
+        if (reader == null) reader = (Reader) session.getAttribute("reader");
         if (reader == null) {
             return "redirect:/login";
         }
         model.addAttribute("reader", reader);
+        model.addAttribute("token", TokenManager.extractToken(authHeader, null, token));
         return "reader/profile";
     }
 
     @GetMapping("/profile/info")
     @ResponseBody
-    public Result getProfileInfo(HttpSession session) {
-        Reader reader = (Reader) session.getAttribute("reader");
+    public Result getProfileInfo(@RequestParam(required = false) String token,
+                                 @RequestHeader(value = "Authorization", required = false) String authHeader,
+                                 HttpSession session) {
+        Reader reader = getCurrentReader(TokenManager.extractToken(authHeader, null, token));
+        if (reader == null) reader = (Reader) session.getAttribute("reader");
         if (reader == null) {
             return Result.fail("请先登录");
         }
@@ -362,25 +407,28 @@ public class ReaderController {
 
     @PutMapping("/profile/update")
     @ResponseBody
-    public Result updateProfile(@RequestBody Reader updatedReader, HttpSession session) {
-        Reader sessionReader = (Reader) session.getAttribute("reader");
+    public Result updateProfile(@RequestBody Reader updatedReader,
+                                @RequestParam(required = false) String token,
+                                @RequestHeader(value = "Authorization", required = false) String authHeader,
+                                HttpSession session) {
+        Reader tokenReader = getCurrentReader(TokenManager.extractToken(authHeader, null, token));
+        Reader sessionReader = (tokenReader != null) ? tokenReader : (Reader) session.getAttribute("reader");
         if (sessionReader == null) {
             return Result.fail("请先登录");
         }
 
-        // ✅ 从数据库重新获取完整信息（包含密码）
+        // 从数据库重新获取完整信息（包含密码）
         Reader realReader = dataService.getReaderById(sessionReader.getReaderId());
         if (realReader == null) {
             return Result.fail("用户不存在");
         }
 
-        // ✅ 只修改手机号（保留密码和其他所有字段）
+        // 只修改手机号（保留密码和其他所有字段）
         if (updatedReader.getPhone() != null && !updatedReader.getPhone().isEmpty()) {
             realReader.setPhone(updatedReader.getPhone());
         }
 
         dataService.updateReader(realReader);
-        session.setAttribute("reader", realReader);
 
         log.info("读者{}修改了个人信息", realReader.getReaderNo());
         return Result.success("修改成功");
@@ -390,8 +438,11 @@ public class ReaderController {
     @ResponseBody
     public Result changePassword(@RequestParam String oldPassword,
                                  @RequestParam String newPassword,
+                                 @RequestParam(required = false) String token,
+                                 @RequestHeader(value = "Authorization", required = false) String authHeader,
                                  HttpSession session) {
-        Reader sessionReader = (Reader) session.getAttribute("reader");
+        Reader tokenReader = getCurrentReader(TokenManager.extractToken(authHeader, null, token));
+        Reader sessionReader = (tokenReader != null) ? tokenReader : (Reader) session.getAttribute("reader");
         if (sessionReader == null) {
             return Result.fail("请先登录");
         }
@@ -401,7 +452,10 @@ public class ReaderController {
             return Result.fail("用户不存在");
         }
 
-        if (!realReader.getPassword().equals(oldPassword)) {
+        // 支持两种方式验证旧密码：明文（老数据） 和 hash（新数据）
+        boolean oldPwdOk = PasswordUtil.verify(oldPassword, realReader.getPassword())
+                || realReader.getPassword().equals(oldPassword);
+        if (!oldPwdOk) {
             return Result.fail("原密码错误");
         }
 
@@ -409,19 +463,23 @@ public class ReaderController {
             return Result.fail("新密码长度不能少于6位");
         }
 
-        realReader.setPassword(newPassword);
+        // 新密码加密后存储
+        realReader.setPassword(PasswordUtil.hash(newPassword));
         dataService.updateReader(realReader);
-        sessionReader.setPassword(null);
 
-        log.info("读者{}修改了密码", sessionReader.getReaderNo());
+        log.info("读者{}修改了密码", realReader.getReaderNo());
         return Result.success("密码修改成功");
     }
 
     // ========== 图书详情 ==========
 
     @GetMapping("/book/{id}")
-    public String bookDetailPage(@PathVariable Long id, HttpSession session, Model model) {
-        Reader reader = (Reader) session.getAttribute("reader");
+    public String bookDetailPage(@PathVariable Long id,
+                                @RequestParam(required = false) String token,
+                                @RequestHeader(value = "Authorization", required = false) String authHeader,
+                                HttpSession session, Model model) {
+        Reader reader = getCurrentReader(TokenManager.extractToken(authHeader, null, token));
+        if (reader == null) reader = (Reader) session.getAttribute("reader");
         if (reader == null) {
             return "redirect:/login";
         }
@@ -431,6 +489,7 @@ public class ReaderController {
         }
         model.addAttribute("reader", reader);
         model.addAttribute("book", book);
+        model.addAttribute("token", TokenManager.extractToken(authHeader, null, token));
         return "reader/book-detail";
     }
 
@@ -686,8 +745,9 @@ public class ReaderController {
                     reader.setStatus(0);
                 } else {
                     reader.setStatus(1);
-                }
-                reader.setPassword("123456");
+                }reader.setStatus(1);
+                // ✅ Excel导入时，密码用 MD5 加盐加密后存储
+                reader.setPassword(PasswordUtil.hash("123456"));
                 reader.setCreateTime(parseRegisterDate(finalNo, null));
                 readers.add(reader);
             }
