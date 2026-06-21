@@ -49,7 +49,8 @@ public class ReaderController {
     @PostMapping("/login")
     @ResponseBody
     public Result login(@RequestParam String readerAccount,
-                        @RequestParam String password) {
+                        @RequestParam String password,
+                        HttpSession session) {
         log.info("读者登录请求：{}", readerAccount);
 
         List<Reader> allReaders = dataService.getAllReaders();
@@ -70,6 +71,10 @@ public class ReaderController {
                 // 关键：生成 token，不同浏览器/标签页拿到的 token 都不一样
                 String token = tokenManager.createReaderToken(reader);
                 log.info("读者登录成功：{}，token={}", reader.getReaderName(), token.substring(0, 8) + "...");
+
+                // 同时写入 session 作为备用（防止 URL 跳转时丢失 token）
+                session.setAttribute("reader", reader);
+
                 java.util.Map<String, Object> data = new java.util.HashMap<>();
                 data.put("token", token);
                 data.put("reader", reader);
@@ -85,6 +90,7 @@ public class ReaderController {
             mockReader.setReaderName("张三");
             mockReader.setStatus(1);
             String token = tokenManager.createReaderToken(mockReader);
+            session.setAttribute("reader", mockReader);
             java.util.Map<String, Object> data = new java.util.HashMap<>();
             data.put("token", token);
             data.put("reader", mockReader);
