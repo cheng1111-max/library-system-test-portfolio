@@ -41,12 +41,10 @@ public class SqlExportUtil {
                          .append(escapeSql(b.getBookName())).append("', '")
                          .append(escapeSql(b.getAuthor())).append("', '")
                          .append(escapeSql(b.getPublisher())).append("', ")
-                         .append(formatDate(b.getPublishDate())).append(", '")
-                         .append(escapeSql(b.getLocation())).append("', ")
+                         .append(formatDate(b.getPublishDate())).append(", ")
                          .append(b.getTotalStock() != null ? b.getTotalStock() : 1).append(", ")
                          .append(b.getAvailableStock() != null ? b.getAvailableStock() : 1).append(", '")
-                         .append(escapeSql(b.getCategory())).append("', '")
-                         .append(escapeSql(b.getBookIntro())).append("')");
+                         .append(escapeSql(b.getCategory())).append("')");
                 if (i < newBooks.size() - 1) newRecords.append(",\n");
             }
 
@@ -463,6 +461,101 @@ public class SqlExportUtil {
         }
     }
 
+    // ========== 更新 library_db.sql 中指定 ISBN 图书的库存 ==========
+    public void updateBookStockInSql(String isbn, int newTotalStock, int newAvailableStock) {
+        if (isbn == null || isbn.trim().isEmpty()) return;
+        Path path = Paths.get(LIBRARY_SQL);
+        if (!Files.exists(path)) {
+            log.warn("[SQL同步] library_db.sql 不存在，跳过库存更新");
+            return;
+        }
+        try {
+            String content = new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
+            String[] lines = content.split("\n", -1);
+            boolean found = false;
+
+            for (int i = 0; i < lines.length; i++) {
+                String line = lines[i];
+                String trimmed = line.trim();
+                if (!trimmed.startsWith("(") || trimmed.startsWith("--")) {
+                    continue;
+                }
+                // 检查第一个值是否匹配 ISBN（格式：'isbn值',）
+                String isbnToken = "'" + escapeSql(isbn) + "'";
+                if (trimmed.startsWith("(" + isbnToken + ",") || trimmed.startsWith("(" + isbnToken + " )")) {
+                    // 解析这一行的所有值
+                    String inside = trimmed.substring(1, trimmed.lastIndexOf(")"));
+                    List<String> values = parseSqlValues(inside);
+                    if (values.size() >= 6) {
+                        // 列顺序: isbn(0), book_name(1), author(2), publisher(3), publish_date(4),
+                        //          total_stock(5), available_stock(6), category(7)
+                        values.set(5, String.valueOf(newTotalStock));
+                        values.set(6, String.valueOf(newAvailableStock));
+                        // 重新拼接行，保留原缩进
+                        String indent = extractIndent(line);
+                        String newLineContent = "(" + String.join(", ", values) + ")";
+                        // 保留末尾的逗号或分号
+                        if (trimmed.endsWith(",")) {
+                            newLineContent += ",";
+                        } else if (trimmed.endsWith(");")) {
+                            newLineContent += ";";
+                        }
+                        lines[i] = indent + newLineContent;
+                        found = true;
+                        log.info("[SQL同步] 更新图书库存：ISBN={}, totalStock={}, availableStock={}", 
+                                isbn, newTotalStock, newAvailableStock);
+                        break;
+                    }
+                }
+            }
+
+            if (!found) {
+                log.warn("[SQL同步] 在 library_db.sql 中未找到 ISBN={} 的图书，无法更新库存", isbn);
+                return;
+            }
+
+            try (BufferedWriter writer = new BufferedWriter(
+                    new OutputStreamWriter(new FileOutputStream(path.toFile()), StandardCharsets.UTF_8))) {
+                for (int i = 0; i < lines.length; i++) {
+                    writer.write(lines[i]);
+                    if (i < lines.length - 1) {
+                        writer.write("\n");
+                    }
+                }
+            }
+        } catch (IOException e) {
+            log.warn("[SQL同步] 更新图书库存失败：ISBN={}, 错误={}", isbn, e.getMessage());
+        }
+    }
+
+    // 解析 SQL 值列表（处理单引号转义）
+    private List<String> parseSqlValues(String str) {
+        List<String> values = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        boolean inQuote = false;
+        for (int i = 0; i < str.length(); i++) {
+            char c = str.charAt(i);
+            if (c == '\'') {
+                if (inQuote && i + 1 < str.length() && str.charAt(i + 1) == '\'') {
+                    current.append("''");
+                    i++;
+                } else {
+                    inQuote = !inQuote;
+                    current.append(c);
+                }
+            } else if (c == ',' && !inQuote) {
+                values.add(current.toString().trim());
+                current.setLength(0);
+            } else {
+                current.append(c);
+            }
+        }
+        if (current.length() > 0) {
+            values.add(current.toString().trim());
+        }
+        return values;
+    }
+
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SqlExportUtil.class);
 
     // ========== 原全库导出方法（保留，用于特殊情况） ==========
@@ -508,11 +601,9 @@ public class SqlExportUtil {
             writer.write("    author VARCHAR(100),\n");
             writer.write("    publisher VARCHAR(100),\n");
             writer.write("    publish_date DATE,\n");
-            writer.write("    location VARCHAR(100),\n");
             writer.write("    total_stock INT DEFAULT 1,\n");
             writer.write("    available_stock INT DEFAULT 1,\n");
-            writer.write("    category VARCHAR(50),\n");
-            writer.write("    book_intro TEXT\n");
+            writer.write("    category VARCHAR(50)\n");
             writer.write(") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;\n\n");
 
             writer.write("-- 4. 创建借阅记录表\n");
@@ -561,13 +652,19 @@ public class SqlExportUtil {
                 }
             }
 
-            List<Book> books = dataService.getAllBooks();
+            List<Book> allBooks = dataService.getAllBooks();
+            List<Book> books = new ArrayList<>();
+            for (Book b : allBooks) {
+                if (b.getPublishDate() != null) {
+                    books.add(b);
+                }
+            }
             if (!books.isEmpty()) {
-                writer.write("-- 6. 插入图书数据 (" + books.size() + "条)\n");
-                writer.write("INSERT INTO book (isbn, book_name, author, publisher, publish_date, location, total_stock, available_stock, category, book_intro) VALUES\n");
+                writer.write("-- 6. 插入图书数据 (" + books.size() + "条，仅含有出版日期的记录)\n");
+                writer.write("INSERT INTO book (isbn, book_name, author, publisher, publish_date, total_stock, available_stock, category) VALUES\n");
                 for (int i = 0; i < books.size(); i++) {
                     Book b = books.get(i);
-                    writer.write("    ('" + escapeSql(b.getIsbn()) + "', '" + escapeSql(b.getBookName()) + "', '" + escapeSql(b.getAuthor()) + "', '" + escapeSql(b.getPublisher()) + "', " + formatDate(b.getPublishDate()) + ", '" + escapeSql(b.getLocation()) + "', " + b.getTotalStock() + ", " + b.getAvailableStock() + ", '" + escapeSql(b.getCategory()) + "', '" + escapeSql(b.getBookIntro()) + "')");
+                    writer.write("    ('" + escapeSql(b.getIsbn()) + "', '" + escapeSql(b.getBookName()) + "', '" + escapeSql(b.getAuthor()) + "', '" + escapeSql(b.getPublisher()) + "', " + formatDate(b.getPublishDate()) + ", " + b.getTotalStock() + ", " + b.getAvailableStock() + ", '" + escapeSql(b.getCategory()) + "')");
                     if (i < books.size() - 1) {
                         writer.write(",\n");
                     } else {

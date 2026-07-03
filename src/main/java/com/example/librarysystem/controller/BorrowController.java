@@ -124,64 +124,29 @@ public class BorrowController {
             if (reader.getStatus() == 0) {
                 return Result.fail("读者账号已被禁用，无法借书");
             }
-            Book book = dataService.getBookById(bookId.longValue());
-            if (book == null) {
-                return Result.fail("图书不存在");
+
+            Result result = borrowService.borrowBook(readerId, bookId);
+            if (result.getCode() != 200) {
+                return result;
             }
 
-            if (!"可借".equals(book.getStatus())) {
-                return Result.fail("图书已被借出");
+            BorrowRecord record = dataService.getAllBorrowRecords().stream()
+                    .filter(r -> r.getReaderId().equals(readerId) && r.getBookId().equals(bookId) && "借出中".equals(r.getStatus()))
+                    .findFirst()
+                    .orElse(null);
+
+            if (record != null) {
+                try {
+                    sqlExportUtil.appendBorrowsToSql(java.util.Arrays.asList(record));
+                } catch (Exception ex) {
+                    log.warn("同步借阅记录到SQL文件失败：{}", ex.getMessage());
+                }
+                return Result.success(record.getBorrowId());
             }
 
-            if (book.getAvailableStock() == null || book.getAvailableStock() <= 0) {
-                return Result.fail("图书库存不足，无法借阅");
-            }
-
-            List<BorrowRecord> readerBorrows = dataService.getBorrowRecordsByReaderNo(reader.getReaderNo());
-            long currentBorrowCount = readerBorrows.stream()
-                    .filter(b -> "借出中".equals(b.getStatus()))
-                    .count();
-            if (currentBorrowCount >= 10) {
-                return Result.fail("您已借阅10本图书，已达到上限，无法继续借阅");
-            }
-
-            boolean hasOverdue = readerBorrows.stream()
-                    .anyMatch(b -> "借出中".equals(b.getStatus())
-                            && b.getDueTime() != null && b.getDueTime().before(new Date()));
-            if (hasOverdue) {
-                return Result.fail("该读者有逾期图书未还，无法继续借书");
-            }
-
-            Calendar cal = Calendar.getInstance();
-            cal.add(Calendar.DAY_OF_MONTH, 30);
-            Date dueTime = cal.getTime();
-
-            BorrowRecord record = new BorrowRecord();
-            record.setReaderNo(reader.getReaderNo());
-            record.setBookId(bookId);
-            record.setBorrowTime(new Date());
-            record.setDueTime(dueTime);
-            record.setStatus("借出中");
-            record.setReturnTime(null);
-            record.setOverdueDays(0);
-            record.setAdminId(0);
-
-            dataService.addBorrowRecord(record);
-
-            book.setAvailableStock(book.getAvailableStock() - 1);
-            dataService.updateBook(book);
-
-            // SQL 同步用 try-catch 包装，避免文件操作异常影响主流程
-            try {
-                sqlExportUtil.appendBorrowsToSql(java.util.Arrays.asList(record));
-            } catch (Exception ex) {
-                log.warn("同步借阅记录到SQL文件失败：{}", ex.getMessage());
-            }
-
-            log.info("借书成功：读者【{}】借了《{}》", reader.getReaderName(), book.getBookName());
-            return Result.success(record.getBorrowId());
+            return result;
         } catch (Exception e) {
-            log.error("借书失败：readerId={}, bookId={}, 错误：", readerId, bookId, e);
+            log.error("借书失败：readerId={}, bookId={}", readerId, bookId, e);
             return Result.fail("借书失败：" + e.getMessage());
         }
     }
@@ -190,48 +155,34 @@ public class BorrowController {
     @PutMapping("/borrows/return/{id}")
     @ResponseBody
     public Result returnBook(@PathVariable Integer id) {
-        List<BorrowRecord> allRecords = dataService.getAllBorrowRecords();
-        for (BorrowRecord record : allRecords) {
-            if (record.getBorrowId().equals(id) && "借出中".equals(record.getStatus())) {  // ✅ 改为字符串比较
-                record.setReturnTime(new Date());
-                record.setStatus("已归还");  // ✅ 改为字符串
-                dataService.updateBorrowRecord(record);
-
-                Book book = dataService.getBookById(record.getBookId().longValue());
-                if (book != null) {
-                    book.setAvailableStock(book.getAvailableStock() + 1);
-                    dataService.updateBook(book);
-                }
-
-                log.info("还书成功：借阅记录ID {}", id);
-                return Result.success("还书成功");
+        try {
+            Result result = borrowService.returnBook(id);
+            if (result.getCode() != 200) {
+                return result;
             }
+            log.info("还书成功：借阅记录ID {}", id);
+            return result;
+        } catch (Exception e) {
+            log.error("还书失败：borrowId={}", id, e);
+            return Result.fail("还书失败：" + e.getMessage());
         }
-        return Result.fail("借阅记录不存在或已归还");
     }
 
     // 续借
     @PutMapping("/borrows/renew/{id}")
     @ResponseBody
     public Result renewBook(@PathVariable Integer id) {
-        List<BorrowRecord> allRecords = dataService.getAllBorrowRecords();
-        for (BorrowRecord record : allRecords) {
-            if (record.getBorrowId().equals(id) && "借出中".equals(record.getStatus())) {  // ✅ 改为字符串比较
-                if (record.getDueTime() != null && record.getDueTime().before(new Date())) {
-                    return Result.fail("图书已逾期，无法续借，请先还书");
-                }
-
-                Calendar cal = Calendar.getInstance();
-                cal.setTime(record.getDueTime());
-                cal.add(Calendar.DAY_OF_MONTH, 30);
-                record.setDueTime(cal.getTime());
-                dataService.updateBorrowRecord(record);
-
-                log.info("续借成功：借阅记录ID {}", id);
-                return Result.success("续借成功，新应还日期：" + record.getDueTime().toLocaleString());
+        try {
+            Result result = borrowService.renewBook(id);
+            if (result.getCode() != 200) {
+                return result;
             }
+            log.info("续借成功：借阅记录ID {}", id);
+            return result;
+        } catch (Exception e) {
+            log.error("续借失败：borrowId={}", id, e);
+            return Result.fail("续借失败：" + e.getMessage());
         }
-        return Result.fail("借阅记录不存在或已归还");
     }
 
     @GetMapping("/borrows/record/{id}")

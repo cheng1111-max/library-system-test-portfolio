@@ -224,8 +224,17 @@ function loadReaders(keyword, pageNum) {
         tbody.innerHTML = '';
         const readers = data.list;
 
+        readerCurrentPage = data.pageNum;
+        readerTotalPages = data.totalPages;
+
+        if (readers.length === 0 && pageNum > 1) {
+            loadReaders(keyword, pageNum - 1);
+            return;
+        }
+
         if (readers.length === 0) {
             tbody.innerHTML = '<tr><td colspan="12" style="text-align: center; padding: 40px; color: #999;"><i class="fas fa-inbox"></i> 暂无读者数据</td></tr>';
+            renderReaderPagination(keyword);
             return;
         }
 
@@ -246,8 +255,6 @@ function loadReaders(keyword, pageNum) {
             row.insertCell(11).innerHTML = `<button class="btn btn-warning" onclick="editReader(${r.readerId})"><i class="fas fa-edit"></i> 编辑</button> <button class="btn btn-success" onclick="resetPassword(${r.readerId})"><i class="fas fa-key"></i> 重置密码</button> <button class="btn btn-danger" onclick="deleteReader(${r.readerId})"><i class="fas fa-trash"></i> 删除</button>`;
         });
 
-        readerCurrentPage = data.pageNum;
-        readerTotalPages = data.totalPages;
         renderReaderPagination(keyword);
     });
 }
@@ -260,12 +267,12 @@ function renderReaderPagination(keyword) {
     }
 
     let html = `
-        <button onclick="loadReaders('${keyword}', ${readerCurrentPage - 1})" ${readerCurrentPage === 1 ? 'disabled' : ''}>上一页</button>
+        <button onclick="loadReaders(document.getElementById('keyword').value, readerCurrentPage - 1)" ${readerCurrentPage === 1 ? 'disabled' : ''}>上一页</button>
         <span>第 ${readerCurrentPage} 页 | 当前共有 ${readerTotalPages} 页</span>
-        <button onclick="loadReaders('${keyword}', ${readerCurrentPage + 1})" ${readerCurrentPage === readerTotalPages ? 'disabled' : ''}>下一页</button>
+        <button onclick="loadReaders(document.getElementById('keyword').value, readerCurrentPage + 1)" ${readerCurrentPage === readerTotalPages ? 'disabled' : ''}>下一页</button>
         <span>跳转到</span>
-        <input type="number" id="readerPageInput" min="1" max="${readerTotalPages}" value="${readerCurrentPage}" onkeypress="if(event.key === 'Enter') jumpToReaderPage('${keyword}')">
-        <button onclick="jumpToReaderPage('${keyword}')">跳转</button>
+        <input type="number" id="readerPageInput" min="1" max="${readerTotalPages}" value="${readerCurrentPage}" onkeypress="if(event.key === 'Enter') jumpToReaderPage(document.getElementById('keyword').value)">
+        <button onclick="jumpToReaderPage(document.getElementById('keyword').value)">跳转</button>
     `;
     pagination.innerHTML = html;
 }
@@ -383,7 +390,8 @@ function jumpToReaderPage(keyword) {
                         }
                     });
                 } else {
-                    loadReaders();
+                    var keyword = document.getElementById('keyword') ? document.getElementById('keyword').value : '';
+                    loadReaders(keyword, readerCurrentPage);
                 }
                 showSuccess(reader.readerId ? '修改成功' : '新增成功，默认密码123456');
             } else {
@@ -402,7 +410,15 @@ function jumpToReaderPage(keyword) {
         if(confirm('确定删除？')) {
             var currentKeyword = document.getElementById('keyword') ? document.getElementById('keyword').value : '';
             var currentPage = (typeof readerCurrentPage !== 'undefined') ? readerCurrentPage : 1;
-            axios.delete('/reader/delete/' + id).then(() => loadReaders(currentKeyword, currentPage));
+            axios.delete('/reader/delete/' + id).then(function(res) {
+                if (res.data && res.data.code === 200) {
+                    loadReaders(currentKeyword, currentPage);
+                } else {
+                    showError(res.data ? res.data.msg || res.data.message : '删除失败');
+                }
+            }).catch(function(err) {
+                showError('删除失败：' + (err.response?.data?.msg || err.response?.data?.message || err.message));
+            });
         }
     }
     function resetPassword(id) { if(confirm('重置密码为123456？')) axios.put('/reader/resetPassword/' + id).then(() => showSuccess('密码已重置为123456')); }

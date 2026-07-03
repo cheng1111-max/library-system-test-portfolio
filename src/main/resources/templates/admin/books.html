@@ -122,6 +122,10 @@
             background: #22242b !important; color: #ffffff !important; border: 1px solid #374151 !important;
         }
         html[data-theme="dark"] .form-group label { color: #d1d5db !important; }
+        .date-select { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        .date-select select { padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px; background: white; cursor: pointer; min-width: 80px; }
+        .date-select select:focus { outline: none; border-color: #667eea; }
+        .date-select span { color: #666; }
     </style>
 </head>
 <body>
@@ -178,6 +182,7 @@
         <div class="form-group"><label>书名 *</label><input type="text" id="bookName" placeholder="请输入书名"></div>
         <div class="form-group"><label>作者 *</label><input type="text" id="bookAuthor" placeholder="请输入作者"></div>
         <div class="form-group"><label>出版社</label><input type="text" id="bookPublisher" placeholder="请输入出版社"></div>
+        <div class="form-group"><label>出版日期</label><input type="date" id="publishDate" placeholder="选择出版日期"></div>
         <div class="form-group"><label>分类</label><input type="text" id="bookCategory" placeholder="请输入分类"></div>
         <div class="form-group"><label>ISBN</label><input type="text" id="bookIsbn" placeholder="请输入ISBN"></div>
         <div class="form-group"><label>库存</label><input type="number" id="bookStock" placeholder="库存数量" value="1"></div>
@@ -220,8 +225,17 @@ function loadBooks(keyword = '', pageNum = 1) {
             tbody.innerHTML = '';
             const books = data.list;
 
+            bookCurrentPage = data.pageNum;
+            bookTotalPages = data.totalPages;
+
+            if (books.length === 0 && pageNum > 1) {
+                loadBooks(keyword, pageNum - 1);
+                return;
+            }
+
             if (books.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 40px; color: #999;"><i class="fas fa-inbox"></i> 暂无图书数据</td></tr>';
+                renderBookPagination(keyword);
                 return;
             }
 
@@ -238,8 +252,6 @@ function loadBooks(keyword = '', pageNum = 1) {
                 row.insertCell(7).innerHTML = `<button class="btn btn-warning" onclick="editBook(${book.bookId})"><i class="fas fa-edit"></i> 编辑</button> <button class="btn btn-danger" onclick="deleteBook(${book.bookId})"><i class="fas fa-trash"></i> 删除</button>`;
             });
 
-            bookCurrentPage = data.pageNum;
-            bookTotalPages = data.totalPages;
             renderBookPagination(keyword);
         }
     });
@@ -253,12 +265,12 @@ function renderBookPagination(keyword) {
     }
 
     let html = `
-        <button onclick="loadBooks('${keyword}', ${bookCurrentPage - 1})" ${bookCurrentPage === 1 ? 'disabled' : ''}>上一页</button>
+        <button onclick="loadBooks(document.getElementById('keyword').value, bookCurrentPage - 1)" ${bookCurrentPage === 1 ? 'disabled' : ''}>上一页</button>
         <span>第 ${bookCurrentPage} 页 | 当前共有 ${bookTotalPages} 页</span>
-        <button onclick="loadBooks('${keyword}', ${bookCurrentPage + 1})" ${bookCurrentPage === bookTotalPages ? 'disabled' : ''}>下一页</button>
+        <button onclick="loadBooks(document.getElementById('keyword').value, bookCurrentPage + 1)" ${bookCurrentPage === bookTotalPages ? 'disabled' : ''}>下一页</button>
         <span>跳转到</span>
-        <input type="number" id="bookPageInput" min="1" max="${bookTotalPages}" value="${bookCurrentPage}" onkeypress="if(event.key === 'Enter') jumpToBookPage('${keyword}')">
-        <button onclick="jumpToBookPage('${keyword}')">跳转</button>
+        <input type="number" id="bookPageInput" min="1" max="${bookTotalPages}" value="${bookCurrentPage}" onkeypress="if(event.key === 'Enter') jumpToBookPage(document.getElementById('keyword').value)">
+        <button onclick="jumpToBookPage(document.getElementById('keyword').value)">跳转</button>
     `;
     pagination.innerHTML = html;
 }
@@ -291,6 +303,10 @@ function showBookDetail(bookId) {
                     <div class="info-row" style="display: flex; padding: 8px 0;">
                         <div style="width: 80px; font-weight: 500;">出版社：</div>
                         <div>${book.publisher || '-'}</div>
+                    </div>
+                    <div class="info-row" style="display: flex; padding: 8px 0;">
+                        <div style="width: 80px; font-weight: 500;">出版日期：</div>
+                        <div>${book.publishDate ? new Date(book.publishDate).toLocaleDateString() : '-'}</div>
                     </div>
                     <div class="info-row" style="display: flex; padding: 8px 0;">
                         <div style="width: 80px; font-weight: 500;">ISBN：</div>
@@ -331,6 +347,7 @@ function closeBookDetailModal() {
         document.getElementById('bookId').value = '';
         document.querySelectorAll('#modal input').forEach(i => i.value = '');
         document.getElementById('bookStock').value = '1';
+        setDateSelectors(null);
         document.getElementById('modal').style.display = 'flex';
     }
 
@@ -346,6 +363,7 @@ function closeBookDetailModal() {
                 document.getElementById('bookCategory').value = b.category || '';
                 document.getElementById('bookIsbn').value = b.isbn || '';
                 document.getElementById('bookStock').value = b.availableStock || 1;
+                setDateSelectors(b.publishDate);
                 document.getElementById('modal').style.display = 'flex';
             }
         });
@@ -423,6 +441,8 @@ function saveBook() {
         publisher: publisher || null,
         category: category || null,
         isbn: isbn || null,
+        publishDate: document.getElementById('publishDate').value || null,
+        totalStock: stock,
         availableStock: stock
     };
 
@@ -443,7 +463,8 @@ function saveBook() {
                 }
             });
         } else {
-            loadBooks();
+            var keyword = document.getElementById('keyword') ? document.getElementById('keyword').value : '';
+            loadBooks(keyword, bookCurrentPage);
         }
         showSuccess(book.bookId ? '修改成功' : '新增成功');
     }).catch(function(err) {
@@ -455,7 +476,15 @@ function saveBook() {
         if(confirm('确定删除？')) {
             var currentKeyword = document.getElementById('keyword') ? document.getElementById('keyword').value : '';
             var currentPage = (typeof bookCurrentPage !== 'undefined') ? bookCurrentPage : 1;
-            axios.delete('/admin/books/delete/' + id).then(() => loadBooks(currentKeyword, currentPage));
+            axios.delete('/admin/books/delete/' + id).then(function(res) {
+                if (res.data && res.data.code === 200) {
+                    loadBooks(currentKeyword, currentPage);
+                } else {
+                    showError(res.data ? res.data.msg || res.data.message : '删除失败');
+                }
+            }).catch(function(err) {
+                showError('删除失败：' + (err.response?.data?.msg || err.response?.data?.message || err.message));
+            });
         }
     }
 
@@ -484,6 +513,16 @@ function saveBook() {
         });
     }
 
+    function setDateSelectors(dateStr) {
+        if (!dateStr) {
+            document.getElementById('publishDate').value = '';
+            return;
+        }
+        var d = new Date(dateStr);
+        if (!isNaN(d.getTime())) {
+            document.getElementById('publishDate').value = d.toISOString().split('T')[0];
+        }
+    }
     loadBooks();
 </script>
 </body>

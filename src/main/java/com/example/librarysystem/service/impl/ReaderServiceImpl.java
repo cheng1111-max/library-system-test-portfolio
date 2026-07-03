@@ -6,12 +6,15 @@ import com.example.librarysystem.service.ReaderService;
 import com.example.librarysystem.utils.PageResult;
 import com.example.librarysystem.utils.PasswordUtil;
 import com.example.librarysystem.utils.Result;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
 @Service
+@Slf4j
 public class ReaderServiceImpl implements ReaderService {
 
     @Autowired
@@ -68,9 +71,24 @@ public class ReaderServiceImpl implements ReaderService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Result delete(Integer id) {
-        readerMapper.deleteById(id);
-        return Result.success("删除成功");
+        try {
+            readerMapper.deleteById(id);
+            log.info("删除读者成功：readerId={}", id);
+            return Result.success("删除成功");
+        } catch (Exception e) {
+            String message = e.getMessage();
+            if (message != null && (message.contains("foreign key constraint")
+                    || message.contains("外键约束")
+                    || message.contains("FOREIGN KEY"))) {
+                String errorMsg = "删除失败：该读者存在借阅记录，无法删除";
+                log.error(errorMsg + "，readerId={}", id, e);
+                return Result.fail(errorMsg);
+            }
+            log.error("删除读者失败：readerId={}", id, e);
+            return Result.fail("删除失败：" + e.getMessage());
+        }
     }
 
     @Override

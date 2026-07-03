@@ -12,14 +12,14 @@
     </select>
 
     <insert id="insert" parameterType="com.example.librarysystem.entity.Book" useGeneratedKeys="true" keyProperty="bookId">
-        insert into book(isbn, book_name, author, publisher, publish_date, location, total_stock, available_stock, category, book_intro)
-        values(#{isbn}, #{bookName}, #{author}, #{publisher}, #{publishDate}, #{location}, #{totalStock}, #{availableStock}, #{category}, #{bookIntro})
+        insert into book(isbn, book_name, author, publisher, publish_date, total_stock, available_stock, category)
+        values(#{isbn}, #{bookName}, #{author}, #{publisher}, #{publishDate}, #{totalStock}, #{availableStock}, #{category})
     </insert>
 
     <update id="update" parameterType="com.example.librarysystem.entity.Book">
         update book set isbn=#{isbn}, book_name=#{bookName}, author=#{author}, publisher=#{publisher},
-                        publish_date=#{publishDate}, location=#{location}, total_stock=#{totalStock}, available_stock=#{availableStock},
-                        category=#{category}, book_intro=#{bookIntro} where book_id=#{bookId}
+                        publish_date=#{publishDate}, total_stock=#{totalStock}, available_stock=#{availableStock},
+                        category=#{category} where book_id=#{bookId}
     </update>
 
     <delete id="deleteById" parameterType="java.lang.Integer">
@@ -27,10 +27,10 @@
     </delete>
 
     <insert id="batchInsert" parameterType="java.util.List">
-        INSERT IGNORE INTO book(isbn, book_name, author, publisher, publish_date, location, total_stock, available_stock, category, book_intro)
+        INSERT IGNORE INTO book(isbn, book_name, author, publisher, publish_date, total_stock, available_stock, category)
         VALUES
         <foreach collection="list" item="book" separator=",">
-            (#{book.isbn}, #{book.bookName}, #{book.author}, #{book.publisher}, #{book.publishDate}, #{book.location}, #{book.totalStock}, #{book.availableStock}, #{book.category}, #{book.bookIntro})
+            (#{book.isbn}, #{book.bookName}, #{book.author}, #{book.publisher}, #{book.publishDate}, #{book.totalStock}, #{book.availableStock}, #{book.category})
         </foreach>
     </insert>
 
@@ -63,5 +63,13 @@
             </if>
         </where>
     </select>
+
+    <select id="selectByIsbn" parameterType="java.lang.String" resultType="com.example.librarysystem.entity.Book">
+        select * from book where isbn = #{isbn}
+    </select>
+
+    <update id="updateStockByIsbn" parameterType="java.util.Map">
+        update book set total_stock = #{totalStock}, available_stock = #{availableStock} where isbn = #{isbn}
+    </update>
 
 </mapper>

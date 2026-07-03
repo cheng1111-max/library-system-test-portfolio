@@ -326,8 +326,9 @@ function loadBooks(keyword = '', pageNum = 1) {
             row.insertCell(0).innerHTML = `<a href="javascript:void(0)" onclick="showBookDetail(${book.bookId})" class="book-link"><i class="fas fa-book"></i> ${book.bookName}</a>`;
             row.insertCell(1).innerHTML = `<i class="fas fa-user-edit"></i> ${book.author}`;
             row.insertCell(2).innerText = book.publisher || '-';
-            row.insertCell(3).innerText = book.category || '-';
-            row.insertCell(4).innerHTML = `<span class="status-badge ${book.status === '可借' ? 'status-available' : 'status-borrowed'}">${book.status}</span>`;
+            row.insertCell(3).innerText = book.publishDate ? book.publishDate.substring(0, 10) : '-';
+            row.insertCell(4).innerText = book.category || '-';
+            row.insertCell(5).innerHTML = `<span class="status-badge ${book.status === '可借' ? 'status-available' : 'status-borrowed'}">${book.status}</span>`;
         });
 
         renderBookPagination(keyword);
@@ -412,6 +413,10 @@ function renderBookDetail(book) {
         <div class="info-row">
             <div class="info-label">出版社：</div>
             <div class="info-value">${book.publisher || '-'}</div>
+        </div>
+        <div class="info-row">
+            <div class="info-label">出版日期：</div>
+            <div class="info-value">${book.publishDate ? new Date(book.publishDate).toISOString().slice(0,10) : '-'}</div>
         </div>
         <div class="info-row">
             <div class="info-label">分类：</div>

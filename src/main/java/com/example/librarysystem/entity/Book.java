@@ -9,27 +9,23 @@ public class Book {
     private String author;
     private String publisher;
     private Date publishDate;
-    private String location;
     private Integer totalStock;
     private Integer availableStock;
     private String category;
-    private String bookIntro;
     private Date createTime;
 
     public Book() {}
 
-    public Book(Integer bookId, String isbn, String bookName, String author, String publisher, Date publishDate, String location, Integer totalStock, Integer availableStock, String category, String bookIntro, Date createTime) {
+    public Book(Integer bookId, String isbn, String bookName, String author, String publisher, Date publishDate, Integer totalStock, Integer availableStock, String category, Date createTime) {
         this.bookId = bookId;
         this.isbn = isbn;
         this.bookName = bookName;
         this.author = author;
         this.publisher = publisher;
         this.publishDate = publishDate;
-        this.location = location;
         this.totalStock = totalStock;
         this.availableStock = availableStock;
         this.category = category;
-        this.bookIntro = bookIntro;
         this.createTime = createTime;
     }
 
@@ -81,14 +77,6 @@ public class Book {
         this.publishDate = publishDate;
     }
 
-    public String getLocation() {
-        return location;
-    }
-
-    public void setLocation(String location) {
-        this.location = location;
-    }
-
     public Integer getTotalStock() {
         return totalStock;
     }
@@ -111,14 +99,6 @@ public class Book {
 
     public void setCategory(String category) {
         this.category = category;
-    }
-
-    public String getBookIntro() {
-        return bookIntro;
-    }
-
-    public void setBookIntro(String bookIntro) {
-        this.bookIntro = bookIntro;
     }
 
     public Date getCreateTime() {

@@ -19,6 +19,11 @@ public class Result<T> {
 
     // ========== 静态工厂方法（队友已有一部分，这里补全） ==========
 
+    // 成功返回（带自定义消息和数据）
+    public static <T> Result<T> success(String msg, T data) {
+        return new Result<>(200, msg, data);
+    }
+
     // 成功返回（带数据）
     public static <T> Result<T> success(T data) {
         return new Result<>(200, "操作成功", data);

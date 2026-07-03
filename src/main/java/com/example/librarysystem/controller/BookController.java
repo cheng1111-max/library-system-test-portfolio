@@ -16,7 +16,9 @@ import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.apache.poi.ss.usermodel.*;
@@ -75,14 +77,38 @@ public class BookController {
             if (book.getTotalStock() == null) {
                 book.setTotalStock(1);
             }
-            dataService.addBook(book);
+
+            String isbn = book.getIsbn() != null ? book.getIsbn().trim() : null;
+            Book existingInDb = null;
+            if (isbn != null && !isbn.isEmpty()) {
+                existingInDb = dataService.getAllBooks().stream()
+                        .filter(b -> isbn.equals(b.getIsbn()))
+                        .findFirst()
+                        .orElse(null);
+            }
+
+            Result<?> result = dataService.getBookService().add(book);
+            if (result.getCode() != 200) {
+                return result;
+            }
+
             try {
-                sqlExportUtil.appendBooksToSql(java.util.Arrays.asList(book));
+                if (existingInDb != null) {
+                    // ISBN已存在，是库存累加操作，更新SQL文件中的库存
+                    int newTotalStock = (existingInDb.getTotalStock() != null ? existingInDb.getTotalStock() : 0)
+                            + (book.getTotalStock() != null ? book.getTotalStock() : 1);
+                    int newAvailableStock = (existingInDb.getAvailableStock() != null ? existingInDb.getAvailableStock() : 0)
+                            + (book.getAvailableStock() != null ? book.getAvailableStock() : 1);
+                    sqlExportUtil.updateBookStockInSql(isbn, newTotalStock, newAvailableStock);
+                } else {
+                    // 真正的新增图书，追加到SQL文件
+                    sqlExportUtil.appendBooksToSql(java.util.Arrays.asList(book));
+                }
             } catch (Exception ex) {
                 log.warn("同步图书到SQL文件失败：{}", ex.getMessage());
             }
-            log.info("新增图书：{}", book.getBookName());
-            return Result.success(book);
+            log.info("新增/累加图书：{}", book.getBookName());
+            return result;
         } catch (Exception e) {
             log.error("新增图书失败：", e);
             return Result.fail("新增图书失败：" + e.getMessage());
@@ -106,13 +132,36 @@ public class BookController {
     @DeleteMapping("/books/delete/{id}")
     @ResponseBody
     public Result<?> deleteBook(@PathVariable Long id) {
-        Book book = dataService.getBookById(id);
-        dataService.deleteBook(id);
-        if (book != null && book.getIsbn() != null) {
-            sqlExportUtil.removeFromDataSql("book_data.sql", "'" + book.getIsbn() + "'");
+        try {
+            Book book = dataService.getBookById(id);
+            if (book == null) {
+                return Result.fail("图书不存在");
+            }
+            Result<?> result = dataService.getBookService().delete(id.intValue());
+            if (result.getCode() != 200) {
+                return result;
+            }
+            if (book.getIsbn() != null) {
+                try {
+                    sqlExportUtil.removeFromDataSql("book_data.sql", "'" + book.getIsbn() + "'");
+                } catch (Exception ex) {
+                    log.warn("同步删除到SQL文件失败：{}", ex.getMessage());
+                }
+            }
+            log.info("删除图书：{}", id);
+            return Result.success("删除成功");
+        } catch (Exception e) {
+            String message = e.getMessage();
+            if (message != null && (message.contains("foreign key constraint") 
+                    || message.contains("外键约束") 
+                    || message.contains("FOREIGN KEY"))) {
+                String errorMsg = "删除失败：该图书存在借阅记录，无法删除";
+                log.error(errorMsg + "，bookId={}", id, e);
+                return Result.fail(errorMsg);
+            }
+            log.error("删除图书失败：", e);
+            return Result.fail("删除失败：" + e.getMessage());
         }
-        log.info("删除图书：{}", id);
-        return Result.success("删除成功");
     }
 
     // 导出图书 Excel
@@ -137,7 +186,7 @@ public class BookController {
         headerStyle.setBorderRight(BorderStyle.THIN);
 
         // 4. 创建表头
-        String[] columns = {"序号", "书名", "作者", "出版社", "分类", "库存", "状态", "ISBN"};
+        String[] columns = {"序号", "书名", "作者", "出版社", "分类", "库存", "状态", "ISBN", "出版日期"};
         Row headerRow = sheet.createRow(0);
         for (int i = 0; i < columns.length; i++) {
             Cell cell = headerRow.createCell(i);
@@ -147,6 +196,7 @@ public class BookController {
         }
 
         // 5. 填充数据
+        SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd");
         int rowNum = 1;
         for (Book book : books) {
             Row row = sheet.createRow(rowNum);
@@ -158,6 +208,7 @@ public class BookController {
             row.createCell(5).setCellValue(book.getAvailableStock() != null ? book.getAvailableStock() : 0);
             row.createCell(6).setCellValue(book.getStatus());
             row.createCell(7).setCellValue(book.getIsbn() != null ? book.getIsbn() : "");
+            row.createCell(8).setCellValue(book.getPublishDate() != null ? dateFormat.format(book.getPublishDate()) : "");
             rowNum++;
         }
 
@@ -185,8 +236,13 @@ public class BookController {
         try (Workbook workbook = WorkbookFactory.create(file.getInputStream())) {
             Sheet sheet = workbook.getSheetAt(0);
             List<Book> books = new ArrayList<>();
-            List<Book> allExisting = dataService.getAllBooks();  // 获取现有图书用于重复检查
-            int skippedCount = 0;  // 记录跳过的重复数据数量
+            List<Book> allExisting = dataService.getAllBooks();
+            Map<String, Book> existingByIsbn = new HashMap<>();
+            for (Book b : allExisting) {
+                if (b.getIsbn() != null && !b.getIsbn().trim().isEmpty()) {
+                    existingByIsbn.put(b.getIsbn().trim(), b);
+                }
+            }
 
             // 从第1行开始跳过表头
             for (int i = 1; i <= sheet.getLastRowNum(); i++) {
@@ -212,25 +268,30 @@ public class BookController {
                 book.setBookName(bookName.trim());
                 
                 if (isExportFormat) {
-                    // 导出格式: 序号(0) | 书名(1) | 作者(2) | 出版社(3) | 分类(4) | 库存(5) | 状态(6) | ISBN(7)
+                    // 导出格式: 序号(0) | 书名(1) | 作者(2) | 出版社(3) | 分类(4) | 库存(5) | 状态(6) | ISBN(7) | 出版日期(8)
                     book.setAuthor(getCellStringValue(row.getCell(2)));
                     book.setPublisher(getCellStringValue(row.getCell(3)));
                     book.setCategory(getCellStringValue(row.getCell(4)));
                     book.setTotalStock(getStockValue(row.getCell(5)));
                     book.setAvailableStock(book.getTotalStock());
                     book.setIsbn(getIsbnValue(row.getCell(7)));
+                    Cell dateCell = row.getCell(8);
+                    if (dateCell != null) {
+                        try {
+                            book.setPublishDate(new SimpleDateFormat("yyyy-MM-dd").parse(getCellStringValue(dateCell)));
+                        } catch (Exception e) {
+                            // 忽略日期解析错误
+                        }
+                    }
                 } else {
-                    // 导入格式: 书名(0) | 作者(1) | 出版社(2) | 分类(3) | 位置(4) | ISBN(5) | 简介(6) | 库存(7) | 日期(8)
+                    // 导入格式: 书名(0) | 作者(1) | 出版社(2) | 分类(3) | ISBN(4) | 库存(5) | 日期(6)
                     book.setAuthor(getCellStringValue(row.getCell(1)));
                     book.setPublisher(getCellStringValue(row.getCell(2)));
                     book.setCategory(getCellStringValue(row.getCell(3)));
-                    book.setLocation(getCellStringValue(row.getCell(4)));
-                    book.setIsbn(getIsbnValue(row.getCell(5)));
-                    book.setBookIntro(getCellStringValue(row.getCell(6)));
-                    book.setTotalStock(getStockValue(row.getCell(7)));
+                    book.setIsbn(getIsbnValue(row.getCell(4)));
+                    book.setTotalStock(getStockValue(row.getCell(5)));
                     book.setAvailableStock(book.getTotalStock());
-                    
-                    Cell dateCell = row.getCell(8);
+                    Cell dateCell = row.getCell(6);
                     if (dateCell != null) {
                         try {
                             book.setPublishDate(new SimpleDateFormat("yyyy-MM-dd").parse(getCellStringValue(dateCell)));
@@ -240,88 +301,61 @@ public class BookController {
                     }
                 }
 
-                // ===== 重复检查：基于 ISBN 或 书名 =====
-                String isbn = book.getIsbn();
-                boolean isDuplicate = false;
-                if (isbn != null && !isbn.trim().isEmpty()) {
-                    // ISBN 不为空时，优先用 ISBN 检查（ISBN 是唯一键）
-                    isDuplicate = allExisting.stream()
-                            .anyMatch(b -> isbn.trim().equals(b.getIsbn()));
-                } else {
-                    // ISBN 为空时，用书名+作者组合检查
-                    String author = book.getAuthor() != null ? book.getAuthor().trim() : "";
-                    isDuplicate = allExisting.stream()
-                            .anyMatch(b -> bookName.trim().equals(b.getBookName()) 
-                                    && author.equals(b.getAuthor() != null ? b.getAuthor().trim() : ""));
-                }
-                
-                if (isDuplicate) {
-                    skippedCount++;
-                    log.info("跳过重复图书：书名={}, ISBN={}", bookName, isbn);
-                    continue;  // 跳过已存在的图书
-                }
-
                 books.add(book);
             }
 
             if (books.isEmpty()) {
-                String msg = skippedCount > 0 
-                        ? "文件中所有图书都已存在（跳过 " + skippedCount + " 条重复数据）"
-                        : "文件中没有可导入的图书数据";
-                return Result.fail(msg);
+                return Result.fail("文件中没有可导入的图书数据");
             }
 
             log.info("开始导入图书，共 {} 条数据", books.size());
             
-            int count = 0;
-            List<Book> batch = new ArrayList<>();
-            int batchSize = 100;
+            // 区分新增图书和库存更新的图书
+            List<Book> newBooks = new ArrayList<>();
+            Map<String, Integer[]> stockUpdates = new HashMap<>(); // isbn -> [新增totalStock, 新增availableStock]
 
             for (Book book : books) {
-                batch.add(book);
-                if (batch.size() >= batchSize) {
-                    try {
-                        dataService.getBookService().batchAdd(batch);
-                        count += batch.size();
-                    } catch (Exception e) {
-                        log.error("批量插入失败，批次大小: {}", batch.size(), e);
-                        // 降级为逐条插入
-                        for (Book b : batch) {
-                            try {
-                                dataService.getBookService().add(b);
-                                count++;
-                            } catch (Exception ex) {
-                                log.warn("单条插入失败，书名: {}, ISBN: {}", b.getBookName(), b.getIsbn(), ex);
-                            }
-                        }
+                String isbn = book.getIsbn() != null ? book.getIsbn().trim() : null;
+                if (isbn != null && !isbn.isEmpty() && existingByIsbn.containsKey(isbn)) {
+                    Book existing = existingByIsbn.get(isbn);
+                    int addTotal = book.getTotalStock() != null ? book.getTotalStock() : 1;
+                    int addAvailable = book.getAvailableStock() != null ? book.getAvailableStock() : 1;
+                    if (stockUpdates.containsKey(isbn)) {
+                        Integer[] prev = stockUpdates.get(isbn);
+                        prev[0] += addTotal;
+                        prev[1] += addAvailable;
+                    } else {
+                        stockUpdates.put(isbn, new Integer[]{addTotal, addAvailable,
+                                existing.getTotalStock() != null ? existing.getTotalStock() : 0,
+                                existing.getAvailableStock() != null ? existing.getAvailableStock() : 0});
                     }
-                    batch.clear();
-                }
-            }
-            if (!batch.isEmpty()) {
-                try {
-                    dataService.getBookService().batchAdd(batch);
-                    count += batch.size();
-                } catch (Exception e) {
-                    log.error("批量插入失败，批次大小: {}", batch.size(), e);
-                    for (Book b : batch) {
-                        try {
-                            dataService.getBookService().add(b);
-                            count++;
-                        } catch (Exception ex) {
-                            log.warn("单条插入失败，书名: {}, ISBN: {}", b.getBookName(), b.getIsbn(), ex);
-                        }
-                    }
+                } else {
+                    newBooks.add(book);
                 }
             }
 
-            log.info("批量导入图书完成，成功 {} 条，跳过重复 {} 条", count, skippedCount);
-            sqlExportUtil.appendBooksToSql(books);
-            String msg = "成功导入 " + count + " 本图书";
-            if (skippedCount > 0) {
-                msg += "（跳过 " + skippedCount + " 条重复数据）";
+            Result<?> result = dataService.getBookService().batchAdd(books);
+            
+            log.info("批量导入图书完成: {}", result.getMsg());
+            
+            // SQL 同步
+            try {
+                // 新增的图书追加到SQL
+                if (!newBooks.isEmpty()) {
+                    sqlExportUtil.appendBooksToSql(newBooks);
+                }
+                // 库存更新的图书修改SQL中的库存
+                for (Map.Entry<String, Integer[]> entry : stockUpdates.entrySet()) {
+                    String isbn = entry.getKey();
+                    Integer[] vals = entry.getValue();
+                    int newTotal = vals[2] + vals[0];
+                    int newAvailable = vals[3] + vals[1];
+                    sqlExportUtil.updateBookStockInSql(isbn, newTotal, newAvailable);
+                }
+            } catch (Exception ex) {
+                log.warn("同步导入图书到SQL文件失败：{}", ex.getMessage());
             }
-            return Result.success(msg);
+            return result;
         } catch (Exception e) {
             log.error("导入图书失败", e);
             return Result.fail("导入失败：" + e.getMessage());

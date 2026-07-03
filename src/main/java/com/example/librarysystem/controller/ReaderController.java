@@ -306,13 +306,36 @@ public class ReaderController {
     @DeleteMapping("/delete/{id}")
     @ResponseBody
     public Result deleteReader(@PathVariable Integer id) {
-        Reader reader = dataService.getReaderById(id);
-        dataService.deleteReader(id);
-        if (reader != null && reader.getReaderNo() != null) {
-            sqlExportUtil.removeFromDataSql("reader_data.sql", "'" + reader.getReaderNo() + "'");
+        try {
+            Reader reader = dataService.getReaderById(id);
+            if (reader == null) {
+                return Result.fail("读者不存在");
+            }
+            Result result = dataService.getReaderService().delete(id);
+            if (result.getCode() != 200) {
+                return result;
+            }
+            if (reader.getReaderNo() != null) {
+                try {
+                    sqlExportUtil.removeFromDataSql("reader_data.sql", "'" + reader.getReaderNo() + "'");
+                } catch (Exception ex) {
+                    log.warn("同步删除到SQL文件失败：{}", ex.getMessage());
+                }
+            }
+            log.info("删除读者：{}", id);
+            return Result.success("删除成功");
+        } catch (Exception e) {
+            String message = e.getMessage();
+            if (message != null && (message.contains("foreign key constraint")
+                    || message.contains("外键约束")
+                    || message.contains("FOREIGN KEY"))) {
+                String errorMsg = "删除失败：该读者存在借阅记录，无法删除";
+                log.error(errorMsg + "，readerId={}", id, e);
+                return Result.fail(errorMsg);
+            }
+            log.error("删除读者失败：", e);
+            return Result.fail("删除失败：" + e.getMessage());
         }
-        log.info("删除读者：{}", id);
-        return Result.success("删除成功");
     }
 
     @PutMapping("/resetPassword/{id}")

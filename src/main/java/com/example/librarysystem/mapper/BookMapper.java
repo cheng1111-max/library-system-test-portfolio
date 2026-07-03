@@ -16,4 +16,6 @@ public interface BookMapper {
     List<Book> selectPage(@Param("keyword") String keyword, @Param("offset") int offset, @Param("size") int size);
     int count(@Param("keyword") String keyword);
     int countBeforeBookId(@Param("bookId") Integer bookId, @Param("keyword") String keyword);
+    Book selectByIsbn(@Param("isbn") String isbn);
+    int updateStockByIsbn(@Param("isbn") String isbn, @Param("totalStock") Integer totalStock, @Param("availableStock") Integer availableStock);
 }
