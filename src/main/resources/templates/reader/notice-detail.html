@@ -6,13 +6,9 @@
     <title>公告详情 - 校园图书借阅系统</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link rel="stylesheet" href="/css/common.css">
+    <link rel="stylesheet" href="/css/reader.css">
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: 'Microsoft YaHei', Arial, sans-serif; background: #f5f7fa; }
-        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; position: fixed; top: 0; left: 0; right: 0; z-index: 100; }
-        .logout-btn { background: rgba(255,255,255,0.2); padding: 8px 15px; border-radius: 20px; text-decoration: none; color: white; }
         .container { padding: 80px 20px 20px; max-width: 800px; margin: 0 auto; }
-        .card { background: white; border-radius: 16px; padding: 30px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
         .notice-title { font-size: 24px; color: #333; margin-bottom: 15px; display: flex; align-items: center; gap: 10px; }
         .notice-meta { color: #999; font-size: 14px; padding-bottom: 15px; border-bottom: 1px solid #eee; margin-bottom: 20px; }
         .notice-content { line-height: 1.8; color: #333; font-size: 16px; }
@@ -20,50 +16,12 @@
         .btn-back:hover { background: #5a6fd6; }
         @media (max-width: 768px) { .notice-title { font-size: 20px; } }
 
-        /* ========== 深色模式强制覆盖 ========== */
-        [data-theme="dark"] body {
-            background: #17191f !important;
-        }
-
-        [data-theme="dark"] .container {
-            background: #17191f !important;
-        }
-
-        [data-theme="dark"] .card {
-            background: #1e2026 !important;
-            border: 1px solid #2d313e !important;
-            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.4) !important;
-        }
-
-        [data-theme="dark"] .notice-title {
-            color: #ffffff !important;
-        }
-
-        [data-theme="dark"] .notice-title i {
-            color: #818cf8 !important;
-        }
-
-        [data-theme="dark"] .notice-meta {
-            color: #d1d5db !important;
-            border-bottom-color: #2d313e !important;
-        }
-
-        [data-theme="dark"] .notice-content {
-            color: #e5e7eb !important;
-        }
-
-        [data-theme="dark"] .btn-back {
-            background: #818cf8 !important;
-            color: #17191f !important;
-        }
-
-        [data-theme="dark"] .btn-back:hover {
-            background: #6366f1 !important;
-        }
-
-        [data-theme="dark"] .header {
-            background: linear-gradient(135deg, #1e293b, #0f1117) !important;
-        }
+        /* ========== 深色模式页面特有覆盖 ========== */
+        [data-theme="dark"] .container { background: #17191f !important; }
+        [data-theme="dark"] .notice-meta { border-bottom-color: #2d313e !important; }
+        [data-theme="dark"] .notice-content { color: #e5e7eb !important; }
+        [data-theme="dark"] .btn-back { background: #818cf8 !important; color: #17191f !important; }
+        [data-theme="dark"] .btn-back:hover { background: #6366f1 !important; }
     </style>
 </head>
 <body>

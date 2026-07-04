@@ -6,22 +6,9 @@
     <title>个人信息 - 校园图书借阅系统</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link rel="stylesheet" href="/css/common.css">
+    <link rel="stylesheet" href="/css/reader.css">
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: 'Microsoft YaHei', Arial, sans-serif; background: #f5f7fa; }
-        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; position: fixed; top: 0; left: 0; right: 0; z-index: 100; }
-        .logout-btn { background: rgba(255,255,255,0.2); padding: 8px 15px; border-radius: 20px; text-decoration: none; color: white; }
-        .menu-toggle { display: none; background: none; border: none; color: white; font-size: 24px; cursor: pointer; margin-right: 15px; }
-        .sidebar { width: 260px; background: white; box-shadow: 2px 0 10px rgba(0,0,0,0.05); position: fixed; top: 56px; left: 0; bottom: 0; overflow-y: auto; transition: all 0.3s; z-index: 99; }
-        .sidebar ul { list-style: none; padding: 20px 0; }
-        .sidebar a { display: flex; align-items: center; gap: 12px; padding: 12px 20px; color: #555; text-decoration: none; border-left: 3px solid transparent; }
-        .sidebar a i { width: 20px; }
-        .sidebar a:hover, .sidebar a.active { background: #f0f0f0; color: #667eea; border-left-color: #667eea; }
-        .content { margin-left: 260px; margin-top: 56px; padding: 20px; transition: all 0.3s; }
-        .sidebar-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 98; }
-        @media (max-width: 768px) { .menu-toggle { display: block; } .sidebar { transform: translateX(-100%); } .sidebar.open { transform: translateX(0); } .content { margin-left: 0; padding: 15px; } }
-        .card { background: white; border-radius: 16px; padding: 24px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); max-width: 500px; margin: 0 auto; }
-        .card h2 { margin-bottom: 20px; display: flex; align-items: center; gap: 8px; }
+        .card { max-width: 500px; margin: 0 auto; }
         .tabs { display: flex; margin-bottom: 20px; border-bottom: 2px solid #eee; }
         .tab { flex: 1; padding: 10px; text-align: center; cursor: pointer; background: none; border: none; font-size: 16px; transition: all 0.3s; }
         .tab.active { color: #667eea; border-bottom: 2px solid #667eea; }
@@ -33,115 +20,9 @@
         .form-group input:focus { outline: none; border-color: #667eea; }
         .form-group .readonly-input { background: #f5f5f5; color: #666; }
         .btn { width: 100%; padding: 12px; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; }
-        .btn-primary { background: #667eea; color: white; }
-        .btn-primary:hover { background: #5a6fd6; }
         .message { padding: 10px; border-radius: 8px; margin-bottom: 15px; display: none; }
         .message-success { background: #e8f5e9; color: #4caf50; border: 1px solid #c8e6c9; }
         .message-error { background: #ffebee; color: #f44336; border: 1px solid #ffcdd2; }
-        /* 暗黑模式 */
-        html[data-theme="dark"] body { background: #17191f !important; color: #e5e7eb !important; }
-        html[data-theme="dark"] .content { background: #17191f !important; }
-        html[data-theme="dark"] .sidebar {
-            background: #1c1e25 !important; border-right: 1px solid #2d313e !important; color: #e5e7eb !important;
-        }
-        html[data-theme="dark"] .sidebar a { color: #d1d5db !important; }
-        html[data-theme="dark"] .sidebar a:hover,
-        html[data-theme="dark"] .sidebar a.active { background: #272a33 !important; color: #818cf8 !important; border-left-color: #818cf8 !important; }
-        html[data-theme="dark"] .card,
-        html[data-theme="dark"] .welcome-card,
-        html[data-theme="dark"] .feature-card,
-        html[data-theme="dark"] .reminder-card,
-        html[data-theme="dark"] .info-card,
-        html[data-theme="dark"] .reader-card,
-        html[data-theme="dark"] .notice-item,
-        html[data-theme="dark"] .notice-card,
-        html[data-theme="dark"] .book-detail,
-        html[data-theme="dark"] .book-info,
-        html[data-theme="dark"] .profile-detail {
-            background: #1c1e25 !important; border: 1px solid #2d313e !important;
-            color: #e5e7eb !important; box-shadow: 0 2px 12px rgba(0,0,0,0.3) !important;
-        }
-        html[data-theme="dark"] .card:hover,
-        html[data-theme="dark"] .feature-card:hover,
-        html[data-theme="dark"] .card-item:hover,
-        html[data-theme="dark"] .reader-card:hover {
-            background: #272a33 !important; box-shadow: 0 5px 20px rgba(0,0,0,0.4) !important;
-        }
-        html[data-theme="dark"] h1, html[data-theme="dark"] h2,
-        html[data-theme="dark"] h3, html[data-theme="dark"] h4 { color: #ffffff !important; }
-        html[data-theme="dark"] p, html[data-theme="dark"] span,
-        html[data-theme="dark"] div, html[data-theme="dark"] li,
-        html[data-theme="dark"] label { color: #d1d5db !important; }
-        html[data-theme="dark"] .card h1 i, html[data-theme="dark"] .card h2 i,
-        html[data-theme="dark"] .card h3 i, html[data-theme="dark"] .info-card h3 i,
-        html[data-theme="dark"] .welcome-card i, html[data-theme="dark"] .feature-card i,
-        html[data-theme="dark"] .reminder-card h2 i,
-        html[data-theme="dark"] .info-row i { color: #818cf8 !important; }
-        html[data-theme="dark"] .info-value { color: #ffffff !important; }
-        html[data-theme="dark"] .info-value a { color: #818cf8 !important; }
-        html[data-theme="dark"] .info-row, html[data-theme="dark"] .info-card h3 {
-            border-bottom-color: #2d313e !important;
-        }
-        html[data-theme="dark"] .search-box input,
-        html[data-theme="dark"] input[type="text"],
-        html[data-theme="dark"] input[type="number"],
-        html[data-theme="dark"] select {
-            background: #22242b !important; color: #ffffff !important; border: 1px solid #374151 !important;
-        }
-        html[data-theme="dark"] .search-box input:focus, html[data-theme="dark"] input:focus {
-            border-color: #818cf8 !important; box-shadow: 0 0 0 3px rgba(129,140,248,0.2) !important;
-        }
-        html[data-theme="dark"] .search-box input::placeholder,
-        html[data-theme="dark"] input::placeholder { color: #8b949e !important; }
-        html[data-theme="dark"] table { background: #1c1e25 !important; color: #e5e7eb !important; }
-        html[data-theme="dark"] th { background: #272a33 !important; color: #ffffff !important; border-bottom: 2px solid #2d313e !important; }
-        html[data-theme="dark"] td { color: #d1d5db !important; border-bottom: 1px solid #2d313e !important; background: #1c1e25 !important; }
-        html[data-theme="dark"] tr:nth-child(even) td { background: #23252c !important; }
-        html[data-theme="dark"] tr:hover td { background: #272a33 !important; }
-        html[data-theme="dark"] td a { color: #818cf8 !important; }
-        html[data-theme="dark"] .status-available { background: #34d399 !important; color: #17191f !important; }
-        html[data-theme="dark"] .status-borrowed { background: #f87171 !important; color: #17191f !important; }
-        html[data-theme="dark"] .ranking-item { border-bottom: 1px solid #2d313e !important; }
-        html[data-theme="dark"] .ranking-item:hover { background: #272a33 !important; border-radius: 8px; }
-        html[data-theme="dark"] .reminder-title.overdue { background: rgba(248,113,113,0.15) !important; color: #f87171 !important; }
-        html[data-theme="dark"] .reminder-title.upcoming { background: rgba(251,191,36,0.15) !important; color: #fbbf24 !important; }
-        html[data-theme="dark"] .reminder-title.active { background: rgba(129,140,248,0.15) !important; color: #818cf8 !important; }
-        html[data-theme="dark"] .reminder-item { background: #23252c !important; border-left-color: #374151 !important; }
-        html[data-theme="dark"] .reminder-item.overdue { background: rgba(248,113,113,0.08) !important; border-left-color: #f87171 !important; }
-        html[data-theme="dark"] .reminder-item.upcoming { background: rgba(251,191,36,0.08) !important; border-left-color: #fbbf24 !important; }
-        html[data-theme="dark"] .reminder-item.active { background: rgba(129,140,248,0.08) !important; border-left-color: #818cf8 !important; }
-        html[data-theme="dark"] .tag-overdue { background: #f87171 !important; color: #17191f !important; }
-        html[data-theme="dark"] .tag-upcoming { background: #fbbf24 !important; color: #17191f !important; }
-        html[data-theme="dark"] .tag-active { background: #818cf8 !important; color: #17191f !important; }
-        html[data-theme="dark"] .notice-item .status,
-        html[data-theme="dark"] .notice-card .status { background: #34d399 !important; color: #17191f !important; }
-        html[data-theme="dark"] .pagination button,
-        html[data-theme="dark"] .pagination .page-item .page-link {
-            background: #1c1e25 !important; color: #e5e7eb !important; border: 1px solid #2d313e !important;
-        }
-        html[data-theme="dark"] .pagination button:hover:not(:disabled),
-        html[data-theme="dark"] .pagination .page-item:not(.disabled):not(.active) .page-link:hover {
-            background: #818cf8 !important; color: #ffffff !important; border-color: #818cf8 !important;
-        }
-        html[data-theme="dark"] .pagination button:disabled,
-        html[data-theme="dark"] .pagination .page-item.disabled .page-link {
-            background: #22242b !important; color: #6b7280 !important; opacity: 0.6 !important;
-        }
-        html[data-theme="dark"] .pagination .page-item.active .page-link {
-            background: #818cf8 !important; color: #ffffff !important; border-color: #818cf8 !important;
-        }
-        html[data-theme="dark"] .pagination span, html[data-theme="dark"] .pagination .page-info { color: #d1d5db !important; }
-        html[data-theme="dark"] .pagination input { background: #22242b !important; color: #ffffff !important; border: 1px solid #374151 !important; }
-        html[data-theme="dark"] .modal-content {
-            background: #1c1e25 !important; color: #e5e7eb !important; border: 1px solid #2d313e !important;
-        }
-        html[data-theme="dark"] .modal-content input,
-        html[data-theme="dark"] .modal-content select,
-        html[data-theme="dark"] .form-group input {
-            background: #22242b !important; color: #ffffff !important; border: 1px solid #374151 !important;
-        }
-        html[data-theme="dark"] .form-group label { color: #d1d5db !important; }
-        html[data-theme="dark"] .book-name, html[data-theme="dark"] .author-name { color: #ffffff !important; }
     </style>
 </head>
 <body>
@@ -177,89 +58,6 @@
 </div></div>
 <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 <script src="/js/common.js"></script>
-<script>
-    function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); document.querySelector('.sidebar-overlay').style.display = document.getElementById('sidebar').classList.contains('open') ? 'block' : 'none'; }
-    function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); document.querySelector('.sidebar-overlay').style.display = 'none'; }
-
-    function showTab(tabName) {
-        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-        document.getElementById(tabName + 'Pane').classList.add('active');
-        (tabName === 'info' ? document.querySelector('.tab:first-child') : document.querySelector('.tab:last-child')).classList.add('active');
-        document.getElementById('infoMessage').style.display = 'none';
-        document.getElementById('pwdMessage').style.display = 'none';
-    }
-
- function loadProfile() {
-    axios.get('/reader/profile/info').then(res => {
-        if(res.data.code === 200) {
-            const r = res.data.data;
-            document.getElementById('readerNo').value = r.readerNo || '';
-            document.getElementById('readerName').value = r.readerName || '';
-            document.getElementById('phone').value = r.phone || '';
-            // 新增三个字段
-            document.getElementById('gender').value = r.gender || '';
-            document.getElementById('college').value = r.college || '';
-            document.getElementById('major').value = r.major || '';
-            document.getElementById('className').value = r.className || '';
-            if(r.createTime) document.getElementById('createTime').value = new Date(r.createTime).toLocaleDateString();
-        }
-    }).catch(err => { console.error('加载个人信息失败:', err); });
-}
-
-    document.getElementById('profileForm').addEventListener('submit', async function(e) {
-        e.preventDefault();
-        const data = {
-            phone: document.getElementById('phone').value
-        };
-        try {
-            const res = await axios.put('/reader/profile/update', data);
-            if(res.data.code === 200) {
-                showMessage('infoMessage', '修改成功', 'success');
-                loadProfile();
-            } else {
-                showMessage('infoMessage', res.data.message, 'error');
-            }
-        } catch(err) {
-            showMessage('infoMessage', '网络错误', 'error');
-        }
-    });
-
-    document.getElementById('passwordForm').addEventListener('submit', async function(e) {
-        e.preventDefault();
-        const oldPwd = document.getElementById('oldPassword').value,
-              newPwd = document.getElementById('newPassword').value,
-              confirmPwd = document.getElementById('confirmPassword').value;
-        if(!oldPwd) return showMessage('pwdMessage', '请输入原密码', 'error');
-        if(!newPwd) return showMessage('pwdMessage', '请输入新密码', 'error');
-        if(newPwd.length < 6) return showMessage('pwdMessage', '新密码长度不能少于6位', 'error');
-        if(newPwd !== confirmPwd) return showMessage('pwdMessage', '两次输入的新密码不一致', 'error');
-        const formData = new URLSearchParams();
-        formData.append('oldPassword', oldPwd);
-        formData.append('newPassword', newPwd);
-        try {
-            const res = await axios.put('/reader/profile/change-password', formData, {
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
-            });
-            if(res.data.code === 200) {
-                showMessage('pwdMessage', '密码修改成功', 'success');
-                document.getElementById('passwordForm').reset();
-            } else {
-                showMessage('pwdMessage', res.data.message, 'error');
-            }
-        } catch(err) {
-            showMessage('pwdMessage', '网络错误', 'error');
-        }
-    });
-
-    function showMessage(elementId, message, type) {
-        const msgDiv = document.getElementById(elementId);
-        msgDiv.textContent = message;
-        msgDiv.className = 'message message-' + type;
-        msgDiv.style.display = 'block';
-        setTimeout(() => msgDiv.style.display = 'none', 3000);
-    }
-
-    loadProfile();
-</script>
+<script src="/js/reader/profile.js"></script>
 </body>
 </html>

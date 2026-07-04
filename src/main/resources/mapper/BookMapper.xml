@@ -4,7 +4,7 @@
 <mapper namespace="com.example.librarysystem.mapper.BookMapper">
 
     <select id="selectAll" resultType="com.example.librarysystem.entity.Book">
-        select * from book
+        select * from book order by create_time desc, book_id desc
     </select>
 
     <select id="selectById" parameterType="java.lang.Integer" resultType="com.example.librarysystem.entity.Book">
@@ -41,7 +41,7 @@
                 and (book_name like concat('%', #{keyword}, '%') or author like concat('%', #{keyword}, '%'))
             </if>
         </where>
-        order by book_id asc
+        order by create_time desc, book_id desc
         limit #{offset}, #{size}
     </select>
 

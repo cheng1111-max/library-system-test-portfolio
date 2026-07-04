@@ -23,6 +23,18 @@ function showWarning(msg) {
     showMessage(msg, 'warning');
 }
 
+function getErrorMsg(err, defaultMsg) {
+    if (!err) return defaultMsg || '操作失败';
+    if (err.response && err.response.data) {
+        return err.response.data.message || err.response.data.msg || defaultMsg || '操作失败';
+    }
+    return err.message || defaultMsg || '操作失败';
+}
+
+function handleApiError(err, defaultMsg) {
+    showError(getErrorMsg(err, defaultMsg));
+}
+
 // ========== 暗色模式：动态注入 style 到 head 末尾 ==========
 // 这样保证优先级高于各页面的内联 <style>
 
