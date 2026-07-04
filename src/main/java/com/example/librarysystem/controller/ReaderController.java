@@ -317,7 +317,7 @@ public class ReaderController {
             }
             if (reader.getReaderNo() != null) {
                 try {
-                    sqlExportUtil.removeFromDataSql("reader_data.sql", "'" + reader.getReaderNo() + "'");
+                    sqlExportUtil.removeFromDataSql("library_db.sql", "'" + reader.getReaderNo() + "'");
                 } catch (Exception ex) {
                     log.warn("同步删除到SQL文件失败：{}", ex.getMessage());
                 }

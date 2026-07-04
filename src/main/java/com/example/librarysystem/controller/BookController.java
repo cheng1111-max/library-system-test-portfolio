@@ -143,7 +143,7 @@ public class BookController {
             }
             if (book.getIsbn() != null) {
                 try {
-                    sqlExportUtil.removeFromDataSql("book_data.sql", "'" + book.getIsbn() + "'");
+                    sqlExportUtil.removeFromDataSql("library_db.sql", "'" + book.getIsbn() + "'");
                 } catch (Exception ex) {
                     log.warn("同步删除到SQL文件失败：{}", ex.getMessage());
                 }
