@@ -54,10 +54,12 @@
         </where>
     </select>
 
+    <!-- 根据 bookId 和 keyword 计算该记录在第几页（按 create_time DESC, book_id DESC 排序） -->
     <select id="countBeforeBookId" parameterType="java.util.Map" resultType="java.lang.Integer">
-        SELECT COUNT(*) FROM book
+        SELECT COUNT(*) + 1 FROM book
         <where>
-            book_id &lt;= #{bookId}
+            (create_time &gt; (SELECT create_time FROM book WHERE book_id = #{bookId})
+             OR (create_time = (SELECT create_time FROM book WHERE book_id = #{bookId}) AND book_id &gt; #{bookId}))
             <if test="keyword != null and keyword != ''">
                 and (book_name like concat('%', #{keyword}, '%') or author like concat('%', #{keyword}, '%'))
             </if>

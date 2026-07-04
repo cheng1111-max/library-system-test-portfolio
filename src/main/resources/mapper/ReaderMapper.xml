@@ -54,10 +54,12 @@
         </where>
     </select>
 
+    <!-- 根据 readerId 和 keyword 计算该记录在第几页（按 create_time DESC, reader_id DESC 排序） -->
     <select id="countBeforeReaderId" parameterType="java.util.Map" resultType="java.lang.Integer">
-        SELECT COUNT(*) FROM reader
+        SELECT COUNT(*) + 1 FROM reader
         <where>
-            reader_id &lt;= #{readerId}
+            (create_time &gt; (SELECT create_time FROM reader WHERE reader_id = #{readerId})
+             OR (create_time = (SELECT create_time FROM reader WHERE reader_id = #{readerId}) AND reader_id &gt; #{readerId}))
             <if test="keyword != null and keyword != ''">
                 and (reader_name like concat('%', #{keyword}, '%') or reader_no like concat('%', #{keyword}, '%'))
             </if>
