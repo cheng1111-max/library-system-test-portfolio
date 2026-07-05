@@ -3362,3 +3362,49 @@ JOIN reader r ON t.reader_id = r.reader_id;
 
 SET FOREIGN_KEY_CHECKS = 1;
 
+CREATE VIEW v_reader_borrow AS
+SELECT
+    r.reader_no       AS '读者编号',
+    r.reader_name     AS '读者姓名',
+    r.college         AS '学院',
+    b.book_name       AS '图书名称',
+    b.author          AS '作者',
+    b.isbn            AS 'ISBN',
+    br.borrow_time    AS '借阅时间',
+    br.due_time       AS '应还时间',
+    br.status         AS '借阅状态'
+FROM reader r
+         JOIN borrow_record br ON r.reader_no = br.reader_no
+         JOIN book b ON br.book_id = b.book_id
+WHERE br.status = '借出中';
+
+CREATE VIEW v_book_stock AS
+SELECT
+    b.book_id         AS '图书编号',
+    b.isbn            AS 'ISBN',
+    b.book_name       AS '图书名称',
+    b.author          AS '作者',
+    b.category        AS '图书分类',
+    b.total_stock     AS '总库存',
+    b.available_stock AS '可借库存',
+    CASE
+        WHEN b.available_stock > 0 THEN '可借'
+        ELSE '已借完'
+        END               AS '可借状态'
+FROM book b;
+
+CREATE VIEW v_overdue_books AS
+SELECT
+    br.borrow_id      AS '借阅编号',
+    r.reader_no       AS '读者编号',
+    r.reader_name     AS '读者姓名',
+    r.college         AS '学院',
+    r.phone           AS '联系电话',
+    b.book_name       AS '图书名称',
+    br.borrow_time    AS '借阅时间',
+    br.due_time       AS '应还时间',
+    DATEDIFF(NOW(), br.due_time) AS '逾期天数'
+FROM borrow_record br
+         JOIN reader r ON br.reader_no = r.reader_no
+WHERE br.status = '借出中'
+  AND br.due_time < NOW();
